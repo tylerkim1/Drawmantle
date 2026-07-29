@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<meta name="omelette-owns-print" content="true">
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ec3013"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M35 58 Q35 34 50 34 Q65 34 65 58 Q65 76 50 76 Q35 76 35 58 M37 44 L31 28 L46 40 M63 44 L69 28 L54 40 M45 54 h3 M55 54 h3"/></g></svg></template>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Archivo+Expanded:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#e9e7e2; --board:#e9e7e2; --card:#f7f6f3; --ink:#161514; --muted:#7c7770;
+    --line:#161514; --accent:#ec3013; --paper:#ffffff; --grid:rgba(22,21,20,.10);
+    --cold:#2f6f8f; --warm:#c8860a; --hot:#ec3013; --chip:#161514; --chipink:#f7f6f3;
+    --shadow:rgba(22,21,20,.16); --field:#ffffff; --hl:rgba(236,48,19,.10);
+  }
+  [data-theme="dark"]{
+    --bg:#100f0e; --board:#100f0e; --card:#1c1b19; --ink:#f2efe9; --muted:#948f87;
+    --line:#3a3833; --accent:#ff5334; --paper:#141311; --grid:rgba(242,239,233,.10);
+    --cold:#5fb2d6; --warm:#e5a836; --hot:#ff5334; --chip:#f2efe9; --chipink:#100f0e;
+    --shadow:rgba(0,0,0,.5); --field:#141311; --hl:rgba(255,83,52,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--board);font-family:'Archivo',system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  canvas{touch-action:none;display:block}
+  @keyframes dm-spin{to{transform:rotate(360deg)}}
+  @keyframes dm-dash{to{stroke-dashoffset:0}}
+  @keyframes dm-bob{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-10px) rotate(6deg)}}
+  @keyframes dm-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+  @keyframes dm-fill{from{width:0}}
+  @media print{
+    [data-dm-noprint]{display:none!important}
+    body{background:#fff}
+    canvas{display:none!important}
+  }
+</style>
+</helmet>
+<div data-theme="{{ theme }}" style="min-height:100vh;background:var(--board);color:var(--ink);padding:56px 64px 120px">
+
+  <div style="max-width:1240px;margin:0 auto 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:16px">
+      <div style="width:52px;height:52px;background:var(--accent);display:flex;align-items:center;justify-content:center;flex:none">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 24 L20 6 L25 11 L10 24 Z"/><path d="M5 24 L8 21"/></svg>
+      </div>
+      <div>
+        <div style="font-family:'Archivo Expanded',sans-serif;font-weight:900;font-size:30px;letter-spacing:-.5px;line-height:1">그맨틀</div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted);margin-top:2px">DRAWMANTLE · UI PROTOTYPE</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:20px">
+      <div style="max-width:420px;font-size:13px;line-height:1.5;color:var(--muted);text-wrap:pretty">단어 대신 <b style="color:var(--ink)">그림</b>으로 푸는 하루 한 번 퍼즐. 아래는 전체 화면과 흐름, 그리고 유사도·리더보드 시안 비교입니다.</div>
+      <button data-dm-noprint onClick="{{ toggleTheme }}" style="flex:none;display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:'Archivo';font-weight:700;font-size:13px;padding:10px 16px;cursor:pointer">
+        <span style="width:12px;height:12px;background:var(--ink);border-radius:{{ toggleDot }}"></span>{{ themeLabel }}
+      </button>
+    </div>
+  </div>
+
+  <div style="max-width:1240px;margin:0 auto 40px;border-top:2px solid var(--line)"></div>
+
+  <!-- ROW A : CORE FLOW -->
+  <div style="max-width:1240px;margin:0 auto 20px;display:flex;align-items:baseline;gap:14px">
+    <span style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;color:var(--accent)">A</span>
+    <span style="font-family:'Archivo Expanded';font-weight:800;font-size:20px;letter-spacing:-.3px">핵심 플로우 · 모바일 390</span>
+    <span style="font-size:13px;color:var(--muted)">랜딩 → 그리기 → 계산 → 피드백 → 단어 맞히기 → 결과</span>
+  </div>
+
+  <div style="display:flex;align-items:flex-start;gap:30px;flex-wrap:wrap;margin-bottom:64px">
+
+    <!-- 01 LANDING -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none">01</span>
+        <span style="font-weight:800;font-size:15px">랜딩</span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:30px 28px;display:flex;flex-direction:column;height:100%">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-family:'Archivo Expanded';font-weight:900;font-size:22px">그맨틀</div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:2px;color:var(--muted)">7 · 29 (화)</div>
+          </div>
+          <div style="margin-top:44px">
+            <div style="font-size:13px;font-weight:700;letter-spacing:3px;color:var(--accent)">오늘의 회차</div>
+            <div style="font-family:'Archivo Expanded';font-weight:900;font-size:104px;line-height:.92;letter-spacing:-3px;margin-top:4px">#142</div>
+          </div>
+          <div style="margin-top:26px;font-size:19px;font-weight:600;line-height:1.4;text-wrap:pretty">단어 대신 <span style="color:var(--accent)">그림</span>으로 맞히는<br>하루 한 번 퍼즐.</div>
+          <div style="margin-top:30px;border-top:2px solid var(--line);padding-top:18px;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;gap:12px"><span style="color:var(--accent);font-weight:800;font-size:14px">01</span><span style="font-size:14px;line-height:1.4;color:var(--muted)"><b style="color:var(--ink)">그림</b>을 그려 제출하면 정답 단어와의 <b style="color:var(--ink)">유사도</b>가 나와요.</span></div>
+            <div style="display:flex;gap:12px"><span style="color:var(--accent);font-weight:800;font-size:14px">02</span><span style="font-size:14px;line-height:1.4;color:var(--muted)">더 비슷하게 될 때까지 <b style="color:var(--ink)">몇 번이든</b> 다시 그릴 수 있어요.</span></div>
+            <div style="display:flex;gap:12px"><span style="color:var(--accent);font-weight:800;font-size:14px">03</span><span style="font-size:14px;line-height:1.4;color:var(--muted)">감이 오면 <b style="color:var(--ink)">단어를 직접</b> 입력해 맞혀도 돼요.</span></div>
+          </div>
+          <div style="margin-top:auto;padding-top:24px">
+            <button style="width:100%;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:18px;padding:18px;cursor:pointer">오늘의 그림 그리기</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px">
+              <a href="#stateArchive" style="font-size:13px;font-weight:700">지난 회차 보기 →</a>
+              <span style="font-size:12px;color:var(--muted)">손가락 예술의 시간</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="align-self:center;padding-top:38px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted)"><span style="font-size:26px">→</span><span style="font-size:11px;font-weight:700">시작</span></div>
+
+    <!-- 02 DRAWING -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none">02</span>
+        <span style="font-weight:800;font-size:15px">드로잉 <span style="color:var(--muted);font-weight:600">· 실제로 그려집니다</span></span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:16px 20px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:20px">#142</div>
+          <div style="display:flex;gap:10px">
+            <div style="text-align:center;border:2px solid var(--line);padding:4px 10px"><div style="font-size:9px;font-weight:700;letter-spacing:1px;color:var(--muted)">시도</div><div style="font-weight:800;font-size:16px">7</div></div>
+            <div style="text-align:center;border:2px solid var(--accent);padding:4px 10px;background:var(--hl)"><div style="font-size:9px;font-weight:700;letter-spacing:1px;color:var(--accent)">내 최고</div><div style="font-weight:800;font-size:16px;color:var(--accent)">68</div></div>
+          </div>
+        </div>
+        <div style="padding:16px 20px 8px">
+          <div style="position:relative;width:100%;aspect-ratio:1/1;border:2px solid var(--line);background:var(--paper);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:20px 20px">
+            <canvas ref="{{ setCanvas }}" style="width:100%;height:100%;position:absolute;inset:0"></canvas>
+            <span style="position:absolute;left:10px;bottom:8px;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--muted);background:var(--paper);padding:2px 6px">터치로 그려보세요</span>
+          </div>
+        </div>
+        <div style="padding:6px 20px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="display:flex;gap:6px">
+            <button onClick="{{ setPenS }}" title="가는 펜" style="width:40px;height:40px;border:2px solid var(--line);background:{{ penSbg }};cursor:pointer;display:flex;align-items:center;justify-content:center"><span style="width:5px;height:5px;border-radius:50%;background:var(--ink)"></span></button>
+            <button onClick="{{ setPenM }}" title="보통 펜" style="width:40px;height:40px;border:2px solid var(--line);background:{{ penMbg }};cursor:pointer;display:flex;align-items:center;justify-content:center"><span style="width:10px;height:10px;border-radius:50%;background:var(--ink)"></span></button>
+            <button onClick="{{ setPenL }}" title="굵은 펜" style="width:40px;height:40px;border:2px solid var(--line);background:{{ penLbg }};cursor:pointer;display:flex;align-items:center;justify-content:center"><span style="width:16px;height:16px;border-radius:50%;background:var(--ink)"></span></button>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button onClick="{{ setEraser }}" title="지우개" style="width:40px;height:40px;border:2px solid var(--line);background:{{ eraserBg }};cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2"><path d="M4 15 L11 8 L20 8 L20 20 L9 20 Z"/><path d="M4 20 L20 20"/></svg></button>
+            <button onClick="{{ undo }}" title="되돌리기" style="width:40px;height:40px;border:2px solid var(--line);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 L4 12 L9 17"/><path d="M4 12 H15 a5 5 0 0 1 0 10 H11"/></svg></button>
+            <button onClick="{{ clearCanvas }}" title="전체 지우기" style="width:40px;height:40px;border:2px solid var(--line);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:var(--muted)">CLR</button>
+          </div>
+        </div>
+        <div style="margin-top:auto;padding:12px 20px 20px;border-top:2px solid var(--line)">
+          <button style="width:100%;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:18px;padding:16px;cursor:pointer">제출하기</button>
+          <div style="text-align:center;margin-top:8px;font-size:11px;color:var(--muted)">정답 단어는 절대 보이지 않아요 🤫</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="align-self:center;padding-top:38px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted)"><span style="font-size:26px">→</span><span style="font-size:11px;font-weight:700">제출</span></div>
+
+    <!-- 03 LOADING -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none">03</span>
+        <span style="font-weight:800;font-size:15px">제출 중 · 로딩</span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;text-align:center">
+        <div style="position:relative;width:120px;height:120px">
+          <svg width="120" height="120" viewBox="0 0 120 120" style="position:absolute;inset:0;animation:dm-spin 1.6s linear infinite"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="3" stroke-dasharray="40 300" stroke-linecap="round"/></svg>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="font-size:44px;display:inline-block;animation:dm-bob 1.4s ease-in-out infinite">✏️</span></div>
+        </div>
+        <div style="margin-top:36px;font-family:'Archivo Expanded';font-weight:800;font-size:24px">유사도 계산 중</div>
+        <div style="margin-top:10px;font-size:14px;color:var(--muted);line-height:1.5;max-width:240px;text-wrap:pretty">AI가 당신의 걸작을 골똘히 들여다보는 중… <b style="color:var(--ink)">1~3초</b></div>
+        <div style="margin-top:28px;width:200px;height:8px;background:var(--field);border:2px solid var(--line);overflow:hidden"><div style="height:100%;background:var(--accent);width:66%;animation:dm-fill 2s ease-out"></div></div>
+        <div style="margin-top:24px;border-top:2px solid var(--line);padding-top:16px;font-size:13px;color:var(--muted);max-width:260px;line-height:1.5;text-wrap:pretty">💡 못 그려도 괜찮아요. 삐뚤빼뚤한 선이 의외로 점수를 잘 받기도 하거든요.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW B : FEEDBACK — 3 VARIATIONS -->
+  <div style="max-width:1240px;margin:0 auto 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+    <span style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;color:var(--accent)">B</span>
+    <span style="font-family:'Archivo Expanded';font-weight:800;font-size:20px;letter-spacing:-.3px">제출 결과 피드백 · 시안 3개</span>
+    <span style="font-size:13px;color:var(--muted)">같은 결과(유사도 72, 직전 68, 214명 중 8등)를 세 가지 방식으로 — 유사도는 언제나 <b style="color:var(--ink)">숫자＋라벨</b> 함께</span>
+  </div>
+
+  <div style="display:flex;align-items:flex-start;gap:30px;flex-wrap:wrap;margin-bottom:64px">
+
+    <!-- 04a BIG NUMBER -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">4a</span>
+        <span style="font-weight:800;font-size:15px">큰 숫자 중심</span><span style="font-size:12px;color:var(--muted)">점수가 주인공</span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:16px 24px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:18px">#142</div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted)">8번째 시도</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
+          <div style="width:88px;height:88px;border:2px solid var(--line);background:var(--paper);margin-bottom:20px"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 58 C30 40 40 34 50 34 C64 32 70 46 68 58 C66 72 54 74 50 74 C40 74 34 68 32 58 M40 48 l4 2 M58 48 l4 2 M46 62 q4 3 8 0"/></svg></div>
+          <div style="font-size:13px;font-weight:700;letter-spacing:2px;color:var(--muted)">정답과의 유사도</div>
+          <div style="display:flex;align-items:flex-start;justify-content:center;gap:6px;margin-top:4px">
+            <div style="font-family:'Archivo Expanded';font-weight:900;font-size:150px;line-height:.85;letter-spacing:-4px;color:var(--hot)">72</div>
+            <div style="font-weight:800;font-size:22px;color:var(--hot);margin-top:14px">▲4</div>
+          </div>
+          <div style="margin-top:16px;display:inline-flex;align-items:center;gap:8px;border:2px solid var(--hot);color:var(--hot);font-weight:800;font-size:18px;padding:8px 18px">🔥 뜨겁다</div>
+          <div style="margin-top:18px;font-size:14px;color:var(--muted)">직전 <b style="color:var(--ink)">68</b> → <b style="color:var(--ink)">72</b> · 4점 올랐어요</div>
+          <div style="margin-top:8px;font-size:14px;color:var(--muted)">214명 중 <b style="color:var(--ink)">8등</b> · 상위 4%</div>
+        </div>
+        <div style="padding:16px 24px 24px;border-top:2px solid var(--line);display:flex;gap:10px">
+          <button style="flex:1;background:var(--card);color:var(--ink);border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:15px;cursor:pointer">다시 그리기</button>
+          <button style="flex:1;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:15px;cursor:pointer">단어 맞히기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 04b GAUGE BAR -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">4b</span>
+        <span style="font-weight:800;font-size:15px">가로 게이지 바</span><span style="font-size:12px;color:var(--muted)">위치로 감 잡기</span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:16px 24px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:18px">#142</div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted)">8번째 시도</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px 24px">
+          <div style="display:flex;align-items:center;gap:16px">
+            <div style="width:72px;height:72px;flex:none;border:2px solid var(--line);background:var(--paper)"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 58 C30 40 40 34 50 34 C64 32 70 46 68 58 C66 72 54 74 50 74 C40 74 34 68 32 58 M40 48 l4 2 M58 48 l4 2 M46 62 q4 3 8 0"/></svg></div>
+            <div>
+              <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'Archivo Expanded';font-weight:900;font-size:60px;line-height:.9;color:var(--hot)">72</span><span style="font-weight:800;font-size:15px;color:var(--hot)">▲4</span></div>
+              <div style="font-weight:800;font-size:16px;color:var(--hot);margin-top:2px">🔥 뜨겁다</div>
+            </div>
+          </div>
+          <div style="margin-top:36px">
+            <div style="position:relative;height:34px;border:2px solid var(--line);display:flex;overflow:hidden">
+              <div style="width:40%;background:color-mix(in srgb,var(--cold) 22%,transparent)"></div>
+              <div style="width:25%;background:color-mix(in srgb,var(--warm) 26%,transparent)"></div>
+              <div style="width:35%;background:color-mix(in srgb,var(--hot) 26%,transparent)"></div>
+              <div style="position:absolute;top:-6px;bottom:-6px;left:68%;width:2px;background:var(--muted)"></div>
+              <div style="position:absolute;top:-6px;bottom:-6px;left:72%;width:4px;background:var(--ink)"></div>
+            </div>
+            <div style="position:relative;height:22px;margin-top:4px;font-weight:800;font-size:11px">
+              <span style="position:absolute;left:68%;transform:translateX(-50%);color:var(--muted)">68</span>
+              <span style="position:absolute;left:72%;transform:translateX(-50%);color:var(--ink)">72 ▲</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--muted);margin-top:2px"><span>0 · 차갑다</span><span>미지근</span><span>뜨겁다 · 100</span></div>
+          </div>
+          <div style="margin-top:32px;border:2px solid var(--line);padding:14px 16px;display:flex;justify-content:space-between;align-items:center">
+            <div><div style="font-size:11px;font-weight:700;color:var(--muted)">전체 순위</div><div style="font-weight:800;font-size:20px">214명 중 8등</div></div>
+            <div style="text-align:right"><div style="font-size:11px;font-weight:700;color:var(--muted)">상위</div><div style="font-weight:800;font-size:20px;color:var(--accent)">4%</div></div>
+          </div>
+        </div>
+        <div style="padding:16px 24px 24px;border-top:2px solid var(--line);display:flex;gap:10px">
+          <button style="flex:1;background:var(--card);color:var(--ink);border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:15px;cursor:pointer">다시 그리기</button>
+          <button style="flex:1;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:15px;cursor:pointer">단어 맞히기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 04c RANK CENTRIC -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">4c</span>
+        <span style="font-weight:800;font-size:15px">순위 중심</span><span style="font-size:12px;color:var(--muted)">경쟁 감각</span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:16px 24px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:18px">#142</div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted)">8번째 시도</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
+          <div style="font-size:13px;font-weight:700;letter-spacing:2px;color:var(--muted)">현재 순위</div>
+          <div style="display:flex;align-items:flex-end;justify-content:center;gap:4px;margin-top:2px">
+            <div style="font-family:'Archivo Expanded';font-weight:900;font-size:130px;line-height:.85;letter-spacing:-4px">8</div>
+            <div style="font-weight:800;font-size:26px;color:var(--muted);margin-bottom:20px">등</div>
+          </div>
+          <div style="font-size:15px;font-weight:700;color:var(--muted)">214명 중</div>
+          <div style="margin-top:14px;display:inline-flex;background:var(--accent);color:#fff;font-family:'Archivo Expanded';font-weight:900;font-size:20px;padding:8px 22px">상위 4%</div>
+          <div style="margin-top:24px;width:100%;border-top:2px solid var(--line);padding-top:18px;display:flex;justify-content:space-between;align-items:center">
+            <div style="text-align:left"><div style="font-size:11px;font-weight:700;color:var(--muted)">유사도</div><div style="display:flex;align-items:baseline;gap:6px"><span style="font-weight:900;font-size:32px;color:var(--hot)">72</span><span style="font-weight:800;font-size:14px;color:var(--hot)">▲4</span></div></div>
+            <div style="text-align:right"><div style="font-size:11px;font-weight:700;color:var(--muted)">온도</div><div style="font-weight:800;font-size:20px;color:var(--hot)">🔥 뜨겁다</div></div>
+          </div>
+          <div style="margin-top:14px;font-size:13px;color:var(--muted)">7등까지 <b style="color:var(--ink)">+2점</b>이면 따라잡아요</div>
+        </div>
+        <div style="padding:16px 24px 24px;border-top:2px solid var(--line);display:flex;gap:10px">
+          <button style="flex:1;background:var(--card);color:var(--ink);border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:15px;cursor:pointer">다시 그리기</button>
+          <button style="flex:1;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:15px;cursor:pointer">단어 맞히기</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW C : WORD GUESS -->
+  <div style="max-width:1240px;margin:0 auto 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+    <span style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;color:var(--accent)">C</span>
+    <span style="font-family:'Archivo Expanded';font-weight:800;font-size:20px;letter-spacing:-.3px">단어 맞히기 · 입력 & 오답</span>
+    <span style="font-size:13px;color:var(--muted)">정답은 끝까지 숨김 — 오답도 “그 단어”를 말해주지 않아요</span>
+  </div>
+
+  <div style="display:flex;align-items:flex-start;gap:30px;flex-wrap:wrap;margin-bottom:64px">
+    <!-- 05 INPUT -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none">05</span>
+        <span style="font-weight:800;font-size:15px">단어 입력</span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:16px 24px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:18px">#142</div>
+          <a href="#drawing" style="font-size:13px;font-weight:700">← 그리기로</a>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;padding:32px 24px">
+          <div style="font-family:'Archivo Expanded';font-weight:800;font-size:28px;line-height:1.15;text-wrap:pretty">감이 왔나요?<br>단어를 적어보세요</div>
+          <div style="margin-top:10px;font-size:14px;color:var(--muted)">내 최고 유사도 <b style="color:var(--hot)">68 · 🔥 뜨겁다</b></div>
+          <div style="margin-top:28px;border:2px solid var(--line);background:var(--field);display:flex;align-items:center;padding:0 16px">
+            <input placeholder="정답 단어" style="flex:1;border:0;background:transparent;outline:none;font-family:'Archivo';font-weight:700;font-size:22px;color:var(--ink);padding:18px 0" />
+            <span style="width:2px;height:26px;background:var(--accent);animation:dm-pulse 1s infinite"></span>
+          </div>
+          <button style="margin-top:14px;width:100%;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:17px;padding:16px;cursor:pointer">맞히기</button>
+          <div style="margin-top:14px;font-size:12px;color:var(--muted);line-height:1.5;text-wrap:pretty">틀린 단어는 기록·순위에 남지 않아요. 마음껏 시도해도 괜찮아요.</div>
+          <div style="margin-top:auto;font-size:12px;color:var(--muted);text-align:center">한글 한 단어 · 띄어쓰기 없이</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 05 WRONG -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">05</span>
+        <span style="font-weight:800;font-size:15px">오답 상태</span>
+      </div>
+      <div style="width:390px;height:800px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:16px 24px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:18px">#142</div>
+          <a href="#drawing" style="font-size:13px;font-weight:700">← 그리기로</a>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;padding:32px 24px">
+          <div style="font-family:'Archivo Expanded';font-weight:800;font-size:28px;line-height:1.15">아쉬워요!</div>
+          <div style="margin-top:10px;font-size:14px;color:var(--muted)">그 단어는 오늘의 정답이 아니에요</div>
+          <div style="margin-top:24px;border:2px solid var(--hot);background:color-mix(in srgb,var(--hot) 10%,transparent);padding:16px">
+            <div style="display:flex;align-items:center;gap:10px"><span style="font-size:22px">❌</span><span style="text-decoration:line-through;font-weight:800;font-size:20px;color:var(--hot)">호랑이</span></div>
+            <div style="margin-top:8px;font-size:13px;color:var(--muted)">비슷한 결이긴 해요. 다시 그려서 유사도를 더 올려볼까요?</div>
+          </div>
+          <div style="margin-top:24px;border:2px solid var(--line);background:var(--field);display:flex;align-items:center;padding:0 16px">
+            <input placeholder="다른 단어 입력" style="flex:1;border:0;background:transparent;outline:none;font-family:'Archivo';font-weight:700;font-size:20px;color:var(--ink);padding:16px 0" />
+          </div>
+          <div style="margin-top:14px;display:flex;gap:10px">
+            <a href="#drawing" style="flex:1;text-align:center;background:var(--card);color:var(--ink);border:2px solid var(--line);font-weight:800;font-size:15px;padding:14px;cursor:pointer">다시 그리기</a>
+            <button style="flex:1;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:14px;cursor:pointer">다시 맞히기</button>
+          </div>
+          <div style="margin-top:auto;font-size:12px;color:var(--muted);text-align:center">틀려도 기록에 남지 않아요 · 시도 무제한</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW D : RESULT / LEADERBOARD — 3 VARIATIONS -->
+  <div style="max-width:1240px;margin:0 auto 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+    <span style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;color:var(--accent)">D</span>
+    <span style="font-family:'Archivo Expanded';font-weight:800;font-size:20px;letter-spacing:-.3px">결과 · 정답 공개 리더보드 · 시안 3개</span>
+    <span style="font-size:13px;color:var(--muted)">정답 공개 + 오늘 모든 그림을 유사도순으로 · 내 그림 강조 · 상위 3개 크게 · 수백 개 스크롤 대응</span>
+  </div>
+
+  <div style="display:flex;align-items:flex-start;gap:30px;flex-wrap:wrap;margin-bottom:64px">
+
+    <!-- 6a PODIUM + LIST -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">6a</span>
+        <span style="font-weight:800;font-size:15px">시상대 + 리스트</span>
+      </div>
+      <div style="width:390px;height:900px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:22px 24px;border-bottom:2px solid var(--line);background:var(--accent);color:#fff">
+          <div style="font-size:12px;font-weight:800;letter-spacing:3px;opacity:.85">#142 · 정답 공개</div>
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:44px;line-height:1;margin-top:4px">고양이</div>
+          <div style="margin-top:12px;display:flex;gap:16px;font-size:13px;font-weight:700"><span>내 기록 <b style="font-size:16px">68점</b></span><span>·</span><span>214명 중 8등</span><span>·</span><span>7번 시도</span></div>
+        </div>
+        <div style="flex:1;overflow-y:auto">
+          <div style="padding:18px 20px 8px;font-size:11px;font-weight:800;letter-spacing:2px;color:var(--muted)">오늘의 TOP 3</div>
+          <div style="padding:0 20px;display:flex;flex-direction:column;gap:10px">
+            <sc-for list="{{ top3 }}" as="row" hint-placeholder-count="3">
+              <div style="display:flex;align-items:center;gap:14px;border:2px solid var(--line);padding:12px 14px">
+                <div style="font-size:26px;width:34px;text-align:center;flex:none">{{ row.medal }}</div>
+                <div style="width:60px;height:60px;flex:none;border:2px solid var(--line);background:var(--paper)"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="{{ row.d }}"/></svg></div>
+                <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ row.nick }}</div><div style="font-size:12px;font-weight:700;color:{{ row.bandColor }}">{{ row.bandIcon }} {{ row.bandLabel }}</div></div>
+                <div style="font-family:'Archivo Expanded';font-weight:900;font-size:30px;color:{{ row.bandColor }}">{{ row.score }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="padding:18px 20px 8px;font-size:11px;font-weight:800;letter-spacing:2px;color:var(--muted)">4위부터</div>
+          <div style="padding:0 20px 20px;display:flex;flex-direction:column;gap:6px">
+            <sc-for list="{{ rest }}" as="row" hint-placeholder-count="6">
+              <div style="display:flex;align-items:center;gap:12px;border:2px solid {{ row.rowBd }};background:{{ row.rowBg }};padding:9px 12px">
+                <div style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;width:30px;color:var(--muted)">{{ row.rankStr }}</div>
+                <div style="width:38px;height:38px;flex:none;border:2px solid var(--line);background:var(--paper)"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="{{ row.d }}"/></svg></div>
+                <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px"><span style="font-weight:700;font-size:14px;color:{{ row.nickColor }};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ row.nick }}</span><span style="font-size:10px;font-weight:800;background:var(--accent);color:#fff;padding:1px 6px">{{ row.tag }}</span></div>
+                <div style="font-family:'Archivo Expanded';font-weight:900;font-size:20px;color:{{ row.bandColor }}">{{ row.score }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="padding:12px 20px;border-top:2px solid var(--line)"><button style="width:100%;background:var(--ink);color:var(--card);border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:14px;padding:13px;cursor:pointer">↓ 내 그림(8등)으로 이동</button></div>
+      </div>
+    </div>
+
+    <!-- 6b DENSE RANKING LIST -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">6b</span>
+        <span style="font-weight:800;font-size:15px">순위표 리스트</span><span style="font-size:12px;color:var(--muted)">밀도 높게</span>
+      </div>
+      <div style="width:390px;height:900px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:18px 24px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+          <div><div style="font-size:11px;font-weight:800;letter-spacing:2px;color:var(--muted)">#142 정답</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:32px;line-height:1">고양이</div></div>
+          <div style="text-align:right"><div style="font-size:11px;font-weight:700;color:var(--muted)">내 기록</div><div style="font-weight:900;font-size:24px;color:var(--accent)">68 · 8등</div></div>
+        </div>
+        <div style="display:flex;padding:8px 24px;border-bottom:2px solid var(--line);font-size:10px;font-weight:800;letter-spacing:1px;color:var(--muted)"><span style="width:34px">순위</span><span style="width:48px">그림</span><span style="flex:1;padding-left:6px">닉네임</span><span>유사도</span></div>
+        <div style="flex:1;overflow-y:auto">
+          <sc-for list="{{ leaders }}" as="row" hint-placeholder-count="10">
+            <div style="display:flex;align-items:center;padding:10px 24px;border-bottom:1px solid var(--line);background:{{ row.rowBg }};box-shadow:inset 3px 0 0 {{ row.rowBd }}">
+              <div style="width:34px;display:flex;align-items:center;gap:2px"><span style="font-family:'Archivo Expanded';font-weight:900;font-size:16px">{{ row.rank }}</span><span style="font-size:13px">{{ row.medal }}</span></div>
+              <div style="width:48px"><div style="width:38px;height:38px;border:2px solid var(--line);background:var(--paper)"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="{{ row.d }}"/></svg></div></div>
+              <div style="flex:1;min-width:0;padding-left:6px;display:flex;align-items:center;gap:6px"><span style="font-weight:700;font-size:14px;color:{{ row.nickColor }};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ row.nick }}</span><span style="font-size:9px;font-weight:800;background:var(--accent);color:#fff;padding:1px 5px">{{ row.tag }}</span></div>
+              <div style="text-align:right"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:20px;color:{{ row.bandColor }};line-height:1">{{ row.score }}</div><div style="font-size:9px;font-weight:700;color:{{ row.bandColor }}">{{ row.bandLabel }}</div></div>
+            </div>
+          </sc-for>
+          <div style="padding:16px;text-align:center;font-size:12px;color:var(--muted)">… 나머지 204명 더 (스크롤)</div>
+        </div>
+        <div style="padding:10px 20px;border-top:2px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <span style="font-size:12px;font-weight:700;color:var(--muted)">내 그림 <b style="color:var(--accent)">8등</b></span>
+          <button style="background:var(--accent);color:#fff;border:2px solid var(--line);font-weight:800;font-size:13px;padding:9px 16px;cursor:pointer">내 순위로 ↓</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6c GALLERY GRID -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">6c</span>
+        <span style="font-weight:800;font-size:15px">갤러리 그리드</span><span style="font-size:12px;color:var(--muted)">그림이 주인공</span>
+      </div>
+      <div style="width:390px;height:900px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:18px 24px;border-bottom:2px solid var(--line);text-align:center">
+          <div style="font-size:11px;font-weight:800;letter-spacing:2px;color:var(--muted)">#142 정답은</div>
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:36px;line-height:1;margin-top:2px">고양이</div>
+          <div style="margin-top:8px;font-size:12px;font-weight:700;color:var(--muted)">내 기록 <b style="color:var(--accent)">68점 · 214명 중 8등</b></div>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:16px">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+            <sc-for list="{{ top3 }}" as="row" hint-placeholder-count="3">
+              <div style="grid-column:span 1;border:2px solid var(--line);background:var(--paper);position:relative;aspect-ratio:1/1">
+                <svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="{{ row.d }}"/></svg>
+                <div style="position:absolute;top:0;left:0;background:var(--ink);color:var(--card);font-size:16px;padding:2px 7px">{{ row.medal }}</div>
+                <div style="position:absolute;bottom:0;left:0;right:0;background:var(--ink);color:var(--card);display:flex;align-items:center;justify-content:space-between;padding:3px 7px"><span style="font-size:9px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ row.nick }}</span><span style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;color:{{ row.bandColor }}">{{ row.score }}</span></div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+            <sc-for list="{{ rest }}" as="row" hint-placeholder-count="6">
+              <div style="border:3px solid {{ row.rowBd }};background:var(--paper);position:relative;aspect-ratio:1/1">
+                <svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="{{ row.d }}"/></svg>
+                <div style="position:absolute;top:0;left:0;background:{{ row.rowBd }};color:var(--card);font-family:'Archivo Expanded';font-weight:900;font-size:11px;padding:1px 6px">{{ row.rankStr }} {{ row.tag }}</div>
+                <div style="position:absolute;bottom:0;right:0;background:var(--card);font-family:'Archivo Expanded';font-weight:900;font-size:14px;color:{{ row.bandColor }};padding:0 5px">{{ row.score }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="margin-top:14px;text-align:center;font-size:12px;color:var(--muted)">… 총 214개 (스크롤)</div>
+        </div>
+        <div style="padding:12px 20px;border-top:2px solid var(--line)"><button style="width:100%;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:14px;padding:13px;cursor:pointer">내 그림 찾기 (8등) 🔍</button></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW E : SHARE + STATES -->
+  <div style="max-width:1240px;margin:0 auto 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+    <span style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;color:var(--accent)">E</span>
+    <span style="font-family:'Archivo Expanded';font-weight:800;font-size:20px;letter-spacing:-.3px">공유 카드 & 상태 화면</span>
+    <span style="font-size:13px;color:var(--muted)">스포일러 없이 자랑 · 아카이브 · 이미 플레이함 · 빈 캔버스 에러</span>
+  </div>
+
+  <div style="display:flex;align-items:flex-start;gap:30px;flex-wrap:wrap;margin-bottom:64px">
+
+    <!-- 07 SHARE CARD -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none">07</span>
+        <span style="font-weight:800;font-size:15px">공유 카드 <span style="color:var(--muted);font-weight:600">· 정답 비공개</span></span>
+      </div>
+      <div style="width:360px">
+        <div style="background:var(--paper);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);padding:28px;text-align:center;color:var(--ink)">
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px"><div style="width:26px;height:26px;background:var(--accent);display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 30 30" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 24 L20 6 L25 11 L10 24 Z"/></svg></div><span style="font-family:'Archivo Expanded';font-weight:900;font-size:20px">그맨틀 #142</span></div>
+          <div style="margin-top:20px;display:flex;justify-content:center;gap:6px">
+            <span style="width:26px;height:26px;background:var(--cold);border:2px solid var(--line)"></span>
+            <span style="width:26px;height:26px;background:var(--cold);border:2px solid var(--line)"></span>
+            <span style="width:26px;height:26px;background:var(--warm);border:2px solid var(--line)"></span>
+            <span style="width:26px;height:26px;background:var(--warm);border:2px solid var(--line)"></span>
+            <span style="width:26px;height:26px;background:var(--warm);border:2px solid var(--line)"></span>
+            <span style="width:26px;height:26px;background:var(--hot);border:2px solid var(--line)"></span>
+            <span style="width:26px;height:26px;background:var(--hot);border:2px solid var(--line)"></span>
+          </div>
+          <div style="margin-top:8px;font-size:11px;font-weight:700;color:var(--muted)">차갑다 → 뜨겁다 · 7번의 시도</div>
+          <div style="margin-top:20px;font-family:'Archivo Expanded';font-weight:900;font-size:76px;line-height:.9;color:var(--hot)">68</div>
+          <div style="font-weight:800;font-size:17px;color:var(--hot)">🔥 뜨겁다</div>
+          <div style="margin-top:12px;border-top:2px solid var(--line);padding-top:12px;font-size:14px;font-weight:700">214명 중 8등 · 상위 4%</div>
+          <div style="margin-top:14px;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--muted)">DRAWMANTLE.GAME</div>
+        </div>
+        <button style="width:100%;margin-top:14px;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:16px;padding:15px;cursor:pointer">🖼️ 이미지로 저장</button>
+        <div style="margin-top:8px;text-align:center;font-size:12px;color:var(--muted)">정답 단어와 그림은 가려져요 — 안전하게 자랑</div>
+      </div>
+    </div>
+
+    <!-- 08a ARCHIVE -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">8a</span>
+        <span style="font-weight:800;font-size:15px">지난 회차 아카이브</span>
+      </div>
+      <div style="width:390px;height:640px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:20px 24px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:22px">지난 회차</div><a href="#landing" style="font-size:13px;font-weight:700">닫기 ✕</a></div>
+        <div style="flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:10px">
+          <div style="border:2px solid var(--line);padding:14px 16px;display:flex;align-items:center;gap:14px"><div style="width:44px;height:44px;border:2px solid var(--line);background:var(--paper)"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"><path d="M30 55 Q30 30 50 30 Q70 30 70 55 Q70 78 50 78 Q30 78 30 55"/></svg></div><div style="flex:1"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-family:'Archivo Expanded';font-weight:900;font-size:17px">#141</span><span style="font-size:12px;color:var(--muted)">7/28</span></div><div style="font-size:13px;font-weight:700">정답 · 강아지</div></div><div style="text-align:right"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:22px;color:var(--hot)">92</div><div style="font-size:10px;font-weight:800;color:var(--hot)">맞힘 ✓</div></div></div>
+          <div style="border:2px solid var(--line);padding:14px 16px;display:flex;align-items:center;gap:14px"><div style="width:44px;height:44px;border:2px solid var(--line);background:var(--paper)"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"><path d="M25 60 L50 30 L75 60 M35 60 v18 h30 v-18"/></svg></div><div style="flex:1"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-family:'Archivo Expanded';font-weight:900;font-size:17px">#140</span><span style="font-size:12px;color:var(--muted)">7/27</span></div><div style="font-size:13px;font-weight:700">정답 · 집</div></div><div style="text-align:right"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:22px;color:var(--warm)">61</div><div style="font-size:10px;font-weight:800;color:var(--muted)">미완성</div></div></div>
+          <div style="border:2px solid var(--line);padding:14px 16px;display:flex;align-items:center;gap:14px"><div style="width:44px;height:44px;border:2px solid var(--line);background:var(--paper)"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"><path d="M30 50 h40 M35 50 c0 -14 30 -14 30 0 M40 50 v22 h20 v-22"/></svg></div><div style="flex:1"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-family:'Archivo Expanded';font-weight:900;font-size:17px">#139</span><span style="font-size:12px;color:var(--muted)">7/26</span></div><div style="font-size:13px;font-weight:700">정답 · 사과</div></div><div style="text-align:right"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:22px;color:var(--hot)">88</div><div style="font-size:10px;font-weight:800;color:var(--hot)">맞힘 ✓</div></div></div>
+          <div style="border:2px dashed var(--line);padding:14px 16px;display:flex;align-items:center;gap:14px;opacity:.6"><div style="width:44px;height:44px;border:2px solid var(--line);background:var(--field);display:flex;align-items:center;justify-content:center;color:var(--muted)">?</div><div style="flex:1"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:17px">#138</div><div style="font-size:13px;font-weight:700;color:var(--muted)">미플레이</div></div><a href="#drawing" style="font-size:12px;font-weight:800;color:var(--accent)">플레이 →</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 08b ALREADY PLAYED -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">8b</span>
+        <span style="font-weight:800;font-size:15px">오늘 이미 플레이함</span>
+      </div>
+      <div style="width:390px;height:640px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:36px;text-align:center">
+        <div style="width:76px;height:76px;background:var(--hot);color:#fff;display:flex;align-items:center;justify-content:center;font-size:40px">✓</div>
+        <div style="margin-top:24px;font-family:'Archivo Expanded';font-weight:900;font-size:26px;line-height:1.2">오늘은 이미<br>완성했어요</div>
+        <div style="margin-top:16px;border:2px solid var(--line);padding:14px 26px;display:flex;gap:22px"><div><div style="font-size:10px;font-weight:700;color:var(--muted)">최고 유사도</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:30px;color:var(--hot)">68</div></div><div style="width:2px;background:var(--line)"></div><div><div style="font-size:10px;font-weight:700;color:var(--muted)">순위</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:30px">8등</div></div></div>
+        <div style="margin-top:24px;font-size:13px;font-weight:700;color:var(--muted)">다음 그림까지</div>
+        <div style="font-family:'Archivo Expanded';font-weight:900;font-size:38px;letter-spacing:1px">06:24:11</div>
+        <button style="margin-top:22px;width:100%;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:16px;padding:15px;cursor:pointer">오늘 결과 보기</button>
+        <a href="#" style="margin-top:12px;font-size:13px;font-weight:700">공유 카드 만들기</a>
+      </div>
+    </div>
+
+    <!-- 08c EMPTY CANVAS ERROR -->
+    <div style="flex:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none">8c</span>
+        <span style="font-weight:800;font-size:15px">빈 캔버스 제출 에러</span>
+      </div>
+      <div style="width:390px;height:640px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;overflow:hidden;position:relative">
+        <div style="padding:16px 20px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:18px">#142</div><div style="font-size:12px;font-weight:700;color:var(--muted)">시도 0</div></div>
+        <div style="padding:16px 20px"><div style="width:100%;aspect-ratio:1/1;border:2px solid var(--line);background:var(--paper);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:20px 20px;display:flex;align-items:center;justify-content:center"><span style="font-size:13px;font-weight:700;color:var(--muted)">아직 아무것도 없어요</span></div></div>
+        <div style="margin-top:auto;padding:14px 20px 20px;border-top:2px solid var(--line)"><button style="width:100%;background:var(--field);color:var(--muted);border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:17px;padding:15px;cursor:not-allowed">제출하기</button></div>
+        <div style="position:absolute;inset:0;background:color-mix(in srgb,var(--ink) 30%,transparent);display:flex;align-items:center;justify-content:center;padding:28px">
+          <div style="background:var(--card);border:2px solid var(--line);box-shadow:8px 8px 0 var(--shadow);padding:26px;text-align:center;width:100%">
+            <div style="font-size:40px">✏️</div>
+            <div style="margin-top:12px;font-family:'Archivo Expanded';font-weight:900;font-size:20px">빈 캔버스는 못 내요</div>
+            <div style="margin-top:8px;font-size:14px;color:var(--muted);line-height:1.5;text-wrap:pretty">한 획이라도 그려야 유사도를 잴 수 있어요. 작대기 하나도 좋아요!</div>
+            <button style="margin-top:18px;width:100%;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:13px;cursor:pointer">그리러 가기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW F : DESKTOP RESPONSIVE -->
+  <div style="max-width:1240px;margin:0 auto 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+    <span style="font-family:'Archivo Expanded';font-weight:900;font-size:15px;color:var(--accent)">F</span>
+    <span style="font-family:'Archivo Expanded';font-weight:800;font-size:20px;letter-spacing:-.3px">데스크톱 반응형</span>
+    <span style="font-size:13px;color:var(--muted)">같은 시스템을 넓은 화면에 · 랜딩 / 드로잉 / 피드백 / 리더보드</span>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:30px;margin-bottom:40px">
+
+    <!-- DESKTOP LANDING -->
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:none">D·1</span><span style="font-weight:800;font-size:15px">랜딩 — 데스크톱</span></div>
+      <div style="width:1080px;height:600px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;overflow:hidden">
+        <div style="flex:1.1;padding:52px;display:flex;flex-direction:column">
+          <div style="font-family:'Archivo Expanded';font-weight:900;font-size:22px">그맨틀</div>
+          <div style="margin-top:auto"><div style="font-size:14px;font-weight:700;letter-spacing:3px;color:var(--accent)">오늘의 회차 · 7 · 29</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:120px;line-height:.85;letter-spacing:-4px">#142</div><div style="margin-top:16px;font-size:24px;font-weight:600">단어 대신 <span style="color:var(--accent)">그림</span>으로 맞히는 하루 한 번 퍼즐</div></div>
+          <div style="margin-top:28px;display:flex;gap:14px;align-items:center"><button style="background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:18px;padding:16px 36px;cursor:pointer">오늘의 그림 그리기</button><a href="#stateArchive" style="font-size:14px;font-weight:700">지난 회차 보기 →</a></div>
+        </div>
+        <div style="flex:1;border-left:2px solid var(--line);background:var(--paper);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:22px 22px;position:relative;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 100 100" style="width:60%;height:60%" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M30 55 Q30 30 50 30 Q70 30 70 55 Q70 78 50 78 Q30 78 30 55 M32 40 L26 22 L44 36 M68 40 L74 22 L56 36 M42 52 h4 M54 52 h4 M48 60 l2 4 h-4 z M28 62 h-14 M28 66 h-14 M72 62 h14 M72 66 h14"/></svg><span style="position:absolute;bottom:16px;font-size:12px;font-weight:700;color:var(--muted)">오늘의 정답은 비밀 🤫</span></div>
+      </div>
+    </div>
+
+    <!-- DESKTOP DRAWING + FEEDBACK -->
+    <div style="display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:none">D·2</span><span style="font-weight:800;font-size:15px">드로잉 — 데스크톱</span></div>
+        <div style="width:640px;height:560px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;overflow:hidden">
+          <div style="width:80px;border-right:2px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 0">
+            <div style="width:44px;height:44px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center"><span style="width:5px;height:5px;border-radius:50%;background:var(--ink)"></span></div>
+            <div style="width:44px;height:44px;border:2px solid var(--accent);background:var(--hl);display:flex;align-items:center;justify-content:center"><span style="width:11px;height:11px;border-radius:50%;background:var(--ink)"></span></div>
+            <div style="width:44px;height:44px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center"><span style="width:17px;height:17px;border-radius:50%;background:var(--ink)"></span></div>
+            <div style="width:36px;height:2px;background:var(--line);margin:4px 0"></div>
+            <div style="width:44px;height:44px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2"><path d="M4 15 L11 8 L20 8 L20 20 L9 20 Z"/></svg></div>
+            <div style="width:44px;height:44px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 L4 12 L9 17"/><path d="M4 12 H15 a5 5 0 0 1 0 10 H11"/></svg></div>
+          </div>
+          <div style="flex:1;padding:20px;display:flex;flex-direction:column">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-family:'Archivo Expanded';font-weight:900;font-size:20px">#142</div><div style="font-size:12px;font-weight:700;color:var(--muted)">시도 7 · 내 최고 <b style="color:var(--accent)">68</b></div></div>
+            <div style="flex:1;border:2px solid var(--line);background:var(--paper);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:22px 22px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 100 100" style="width:62%;height:62%" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M30 55 Q30 30 50 30 Q70 30 70 55 Q70 78 50 78 Q30 78 30 55 M32 40 L26 22 L44 36 M68 40 L74 22 L56 36 M42 52 h4 M54 52 h4 M48 60 l2 4 h-4 z M28 62 h-14 M72 62 h14"/></svg></div>
+            <button style="margin-top:14px;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:17px;padding:14px;cursor:pointer">제출하기</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:none">D·3</span><span style="font-weight:800;font-size:15px">피드백 — 데스크톱</span></div>
+        <div style="width:410px;height:560px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;padding:32px">
+          <div style="font-size:12px;font-weight:800;letter-spacing:2px;color:var(--muted)">#142 · 8번째 시도</div>
+          <div style="margin-top:auto;text-align:center"><div style="font-size:13px;font-weight:700;color:var(--muted)">정답과의 유사도</div><div style="display:flex;align-items:flex-start;justify-content:center;gap:6px"><span style="font-family:'Archivo Expanded';font-weight:900;font-size:130px;line-height:.85;color:var(--hot)">72</span><span style="font-weight:800;font-size:20px;color:var(--hot);margin-top:12px">▲4</span></div><div style="display:inline-flex;border:2px solid var(--hot);color:var(--hot);font-weight:800;font-size:16px;padding:6px 16px;margin-top:8px">🔥 뜨겁다</div></div>
+          <div style="margin-top:auto;border-top:2px solid var(--line);padding-top:16px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px;font-weight:700;color:var(--muted)">순위</div><div style="font-weight:900;font-size:22px">214명 중 8등</div></div><div style="text-align:right"><div style="font-size:11px;font-weight:700;color:var(--muted)">상위</div><div style="font-weight:900;font-size:22px;color:var(--accent)">4%</div></div></div>
+          <div style="margin-top:16px;display:flex;gap:10px"><button style="flex:1;background:var(--card);color:var(--ink);border:2px solid var(--line);font-weight:800;font-size:14px;padding:14px;cursor:pointer">다시 그리기</button><button style="flex:1;background:var(--accent);color:#fff;border:2px solid var(--line);font-weight:800;font-size:14px;padding:14px;cursor:pointer">단어 맞히기</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DESKTOP LEADERBOARD -->
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:none">D·4</span><span style="font-weight:800;font-size:15px">결과 리더보드 — 데스크톱</span></div>
+      <div style="width:1080px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);overflow:hidden">
+        <div style="padding:26px 32px;border-bottom:2px solid var(--line);display:flex;align-items:flex-end;justify-content:space-between"><div><div style="font-size:12px;font-weight:800;letter-spacing:3px;color:var(--muted)">#142 · 정답 공개</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:52px;line-height:1">고양이</div></div><div style="display:flex;gap:24px;text-align:right"><div><div style="font-size:11px;font-weight:700;color:var(--muted)">내 최고</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:34px;color:var(--accent)">68</div></div><div><div style="font-size:11px;font-weight:700;color:var(--muted)">순위</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:34px">8등</div></div><div><div style="font-size:11px;font-weight:700;color:var(--muted)">참여</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:34px">214</div></div></div></div>
+        <div style="padding:24px 32px;display:grid;grid-template-columns:repeat(5,1fr);gap:12px">
+          <sc-for list="{{ leaders }}" as="row" hint-placeholder-count="10">
+            <div style="border:3px solid {{ row.rowBd }};background:var(--paper);position:relative;aspect-ratio:1/1"><svg viewBox="0 0 100 100" style="width:100%;height:100%" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="{{ row.d }}"/></svg><div style="position:absolute;top:0;left:0;background:{{ row.rowBd }};color:var(--card);font-family:'Archivo Expanded';font-weight:900;font-size:12px;padding:2px 8px">{{ row.rank }} {{ row.medal }} {{ row.tag }}</div><div style="position:absolute;bottom:0;left:0;right:0;background:var(--card);border-top:2px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:3px 8px"><span style="font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:{{ row.nickColor }}">{{ row.nick }}</span><span style="font-family:'Archivo Expanded';font-weight:900;font-size:16px;color:{{ row.bandColor }}">{{ row.score }}</span></div></div>
+          </sc-for>
+        </div>
+        <div style="padding:0 32px 26px;text-align:center;font-size:13px;color:var(--muted)">… 총 214개, 5열 그리드로 계속 스크롤 · 내 그림은 빨간 테두리로 항상 강조</div>
+      </div>
+    </div>
+
+    <!-- DESKTOP SECONDARY SCREENS -->
+    <div style="display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start">
+
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:none">D·5</span><span style="font-weight:800;font-size:15px">제출 중 — 데스크톱</span></div>
+        <div style="width:520px;height:400px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center">
+          <div style="position:relative;width:96px;height:96px"><svg width="96" height="96" viewBox="0 0 120 120" style="position:absolute;inset:0;animation:dm-spin 1.6s linear infinite"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="3" stroke-dasharray="40 300" stroke-linecap="round"/></svg><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="font-size:36px;display:inline-block;animation:dm-bob 1.4s ease-in-out infinite">✏️</span></div></div>
+          <div style="margin-top:26px;font-family:'Archivo Expanded';font-weight:800;font-size:22px">유사도 계산 중</div>
+          <div style="margin-top:8px;font-size:13px;color:var(--muted)">AI가 당신의 걸작을 들여다보는 중… 1~3초</div>
+          <div style="margin-top:18px;width:260px;height:8px;background:var(--field);border:2px solid var(--line);overflow:hidden"><div style="height:100%;background:var(--accent);width:66%;animation:dm-fill 2s ease-out"></div></div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:none">D·6</span><span style="font-weight:800;font-size:15px">단어 맞히기 — 데스크톱</span></div>
+        <div style="width:520px;height:400px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;flex-direction:column;padding:36px">
+          <div style="font-family:'Archivo Expanded';font-weight:800;font-size:30px;line-height:1.15">감이 왔나요?</div>
+          <div style="margin-top:8px;font-size:14px;color:var(--muted)">내 최고 유사도 <b style="color:var(--hot)">68 · 🔥 뜨겁다</b></div>
+          <div style="margin-top:auto;border:2px solid var(--line);background:var(--field);display:flex;align-items:center;padding:0 18px"><input placeholder="정답 단어" style="flex:1;border:0;background:transparent;outline:none;font-family:'Archivo';font-weight:700;font-size:24px;color:var(--ink);padding:18px 0" /><span style="width:2px;height:28px;background:var(--accent);animation:dm-pulse 1s infinite"></span></div>
+          <button style="margin-top:14px;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:17px;padding:16px;cursor:pointer">맞히기</button>
+          <div style="margin-top:12px;font-size:12px;color:var(--muted)">틀린 단어는 기록·순위에 남지 않아요 · 시도 무제한</div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:26px;height:26px;background:var(--chip);color:var(--chipink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:none">D·7</span><span style="font-weight:800;font-size:15px">이미 플레이함 — 데스크톱</span></div>
+        <div style="width:520px;height:400px;background:var(--card);border:2px solid var(--line);box-shadow:10px 10px 0 var(--shadow);display:flex;align-items:center;padding:36px;gap:28px">
+          <div style="text-align:center"><div style="width:64px;height:64px;background:var(--hot);color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto">✓</div><div style="margin-top:14px;font-family:'Archivo Expanded';font-weight:900;font-size:20px;line-height:1.2">오늘은 이미<br>완성했어요</div></div>
+          <div style="flex:1;border-left:2px solid var(--line);padding-left:28px">
+            <div style="display:flex;gap:20px"><div><div style="font-size:10px;font-weight:700;color:var(--muted)">최고 유사도</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:34px;color:var(--hot)">68</div></div><div><div style="font-size:10px;font-weight:700;color:var(--muted)">순위</div><div style="font-family:'Archivo Expanded';font-weight:900;font-size:34px">8등</div></div></div>
+            <div style="margin-top:16px;font-size:12px;font-weight:700;color:var(--muted)">다음 그림까지</div>
+            <div style="font-family:'Archivo Expanded';font-weight:900;font-size:30px">06:24:11</div>
+            <button style="margin-top:16px;width:100%;background:var(--accent);color:#fff;border:2px solid var(--line);font-family:'Archivo';font-weight:800;font-size:15px;padding:13px;cursor:pointer">오늘 결과 보기</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1240,&quot;height&quot;:900}}">
+class Component extends DCLogic {
+  state = { theme:'light', tool:'pen', width:2 };
+
+  componentDidMount(){ this.initCanvas(); }
+  componentDidUpdate(){ this.redraw(); }
+
+  circle(cx,cy,r,n){ const p=[]; for(let i=0;i<=n;i++){const a=i/n*Math.PI*2; p.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r});} return p; }
+
+  seed(){
+    // a half-finished cat sketch so the canvas feels alive
+    const S=[];
+    S.push({w:9,erase:false,pts:this.circle(380,400,170,40)});          // head
+    S.push({w:9,erase:false,pts:[{x:250,y:270},{x:230,y:150},{x:330,y:240}]}); // left ear
+    S.push({w:9,erase:false,pts:[{x:510,y:270},{x:530,y:150},{x:430,y:240}]}); // right ear
+    S.push({w:9,erase:false,pts:this.circle(320,380,14,16)});           // left eye
+    S.push({w:9,erase:false,pts:this.circle(440,380,14,16)});           // right eye
+    S.push({w:9,erase:false,pts:[{x:380,y:430},{x:365,y:450},{x:395,y:450},{x:380,y:430}]}); // nose
+    S.push({w:6,erase:false,pts:[{x:250,y:440},{x:150,y:420}]});
+    S.push({w:6,erase:false,pts:[{x:250,y:465},{x:150,y:470}]});
+    S.push({w:6,erase:false,pts:[{x:510,y:440},{x:610,y:420}]});
+    S.push({w:6,erase:false,pts:[{x:510,y:465},{x:610,y:470}]});
+    return S;
+  }
+
+  initCanvas(){
+    const c=this.canvasEl; if(!c||c.__init) return; c.__init=true;
+    c.width=760; c.height=760; this.ctx=c.getContext('2d');
+    this.strokes=this.seed(); this.redraw();
+    let drawing=false, cur=null;
+    const pos=e=>{const r=c.getBoundingClientRect();const t=e.touches&&e.touches[0];const cx=(t?t.clientX:e.clientX)-r.left;const cy=(t?t.clientY:e.clientY)-r.top;return {x:cx*c.width/r.width,y:cy*c.height/r.height};};
+    const start=e=>{e.preventDefault();drawing=true;cur={w:this.state.width*7,erase:this.state.tool==='eraser',pts:[pos(e)]};this.strokes.push(cur);this.redraw();};
+    const move=e=>{if(!drawing)return;e.preventDefault();cur.pts.push(pos(e));this.redraw();};
+    const end=()=>{drawing=false;cur=null;};
+    c.addEventListener('mousedown',start);c.addEventListener('mousemove',move);window.addEventListener('mouseup',end);
+    c.addEventListener('touchstart',start,{passive:false});c.addEventListener('touchmove',move,{passive:false});window.addEventListener('touchend',end);
+  }
+
+  redraw(){
+    const ctx=this.ctx,c=this.canvasEl; if(!ctx||!c) return;
+    const dark=this.state.theme==='dark';
+    const bg=dark?'#141311':'#ffffff', ink=dark?'#f2efe9':'#161514';
+    ctx.fillStyle=bg; ctx.fillRect(0,0,c.width,c.height);
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    for(const s of (this.strokes||[])){
+      if(!s.pts.length) continue;
+      ctx.beginPath(); ctx.lineWidth=s.w; ctx.strokeStyle=s.erase?bg:ink;
+      ctx.moveTo(s.pts[0].x,s.pts[0].y);
+      for(let i=1;i<s.pts.length;i++) ctx.lineTo(s.pts[i].x,s.pts[i].y);
+      if(s.pts.length===1) ctx.lineTo(s.pts[0].x+.1,s.pts[0].y+.1);
+      ctx.stroke();
+    }
+  }
+
+  // --- sample content -------------------------------------------------
+  sketches(){
+    // varied-fidelity cat doodles as svg path-d strings (viewBox 0 0 100 100)
+    return {
+      good:  'M30 55 Q30 30 50 30 Q70 30 70 55 Q70 78 50 78 Q30 78 30 55 M32 40 L26 22 L44 36 M68 40 L74 22 L56 36 M42 52 h4 M54 52 h4 M48 60 l2 4 h-4 z M28 62 h-14 M28 66 h-14 M72 62 h14 M72 66 h14',
+      ok:    'M34 58 Q32 34 50 34 Q68 34 66 58 Q64 76 50 76 Q36 76 34 58 M34 44 L28 26 M66 44 L72 26 M43 54 h3 M54 54 h3 M47 62 h6',
+      rough: 'M30 60 Q34 38 52 36 Q70 38 68 60 Q62 74 50 74 Q38 74 30 60 M36 46 L30 30 M64 46 L70 30 M44 56 c1 1 2 1 3 0 M55 56 c1 1 2 1 3 0',
+      scrib: 'M32 58 C30 40 40 34 50 34 C64 32 70 46 68 58 C66 72 54 74 50 74 C40 74 34 68 32 58 M40 48 l4 2 M58 48 l4 2 M46 62 q4 3 8 0',
+      blob:  'M28 56 Q30 36 50 36 Q72 36 72 58 Q72 76 50 76 Q30 76 28 56 M38 30 l6 12 M62 30 l-6 12',
+    };
+  }
+  band(score){
+    if(score>=65) return {label:'뜨겁다', color:'var(--hot)', icon:'🔥'};
+    if(score>=40) return {label:'미지근하다', color:'var(--warm)', icon:'☁️'};
+    return {label:'차갑다', color:'var(--cold)', icon:'❄️'};
+  }
+  leaders(){
+    const S=this.sketches();
+    return [
+      {rank:1, nick:'붓끝의 현자17', score:96, d:S.good},
+      {rank:2, nick:'느긋한 여우88', score:93, d:S.good},
+      {rank:3, nick:'심심한 고래03', score:89, d:S.ok},
+      {rank:4, nick:'조용한 두더지51', score:84, d:S.ok},
+      {rank:5, nick:'배고픈 참새29', score:80, d:S.rough},
+      {rank:6, nick:'멍때리는 곰7', score:77, d:S.rough},
+      {rank:7, nick:'춤추는 문어64', score:73, d:S.scrib},
+      {rank:8, nick:'조급한 수달242', score:68, d:S.scrib, me:true},
+      {rank:9, nick:'낮잠 자는 사슴12', score:64, d:S.blob},
+      {rank:10, nick:'수줍은 너구리45', score:59, d:S.blob},
+    ];
+  }
+
+  renderVals(){
+    const t=this.state.theme, tool=this.state.tool, w=this.state.width;
+    const L=this.leaders().map(r=>{
+      const b=this.band(r.score);
+      const medals={1:'🥇',2:'🥈',3:'🥉'};
+      return {...r, bandLabel:b.label, bandColor:b.color, bandIcon:b.icon,
+        medal:medals[r.rank]||('#'+r.rank), rankStr:'#'+r.rank,
+        rowBg:r.me?'var(--hl)':'var(--card)', rowBd:r.me?'var(--accent)':'var(--line)',
+        nickColor:r.me?'var(--accent)':'var(--ink)', tag:r.me?'나':''};
+    });
+    const top3=L.filter(x=>x.rank<=3), rest=L.filter(x=>x.rank>3);
+    const fb=(()=>{ const s=72,b=this.band(72); return {score:s, prev:68, delta:'+4', rank:8, total:214, pct:'4%', gpos:s+'%', ppos:'68%', ...b}; })();
+    const penBg=(active)=>active?'var(--hl)':'var(--card)';
+    return {
+      theme:t,
+      themeLabel:t==='light'?'다크 모드':'라이트 모드',
+      toggleDot:t==='light'?'0':'50%',
+      toggleTheme:()=>this.setState(s=>({theme:s.theme==='light'?'dark':'light'})),
+      setCanvas:el=>{ if(el){ this.canvasEl=el; this.initCanvas(); } },
+      setPenS:()=>this.setState({tool:'pen',width:1}),
+      setPenM:()=>this.setState({tool:'pen',width:2}),
+      setPenL:()=>this.setState({tool:'pen',width:3}),
+      setEraser:()=>this.setState({tool:'eraser'}),
+      undo:()=>{ if(this.strokes&&this.strokes.length){ this.strokes.pop(); this.redraw(); } },
+      clearCanvas:()=>{ this.strokes=[]; this.redraw(); },
+      penSbg:penBg(tool==='pen'&&w===1),
+      penMbg:penBg(tool==='pen'&&w===2),
+      penLbg:penBg(tool==='pen'&&w===3),
+      eraserBg:penBg(tool==='eraser'),
+      leaders:L, top3, rest, fb,
+    };
+  }
+}
+</script>
+</body>
+</html>

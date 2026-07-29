@@ -1,0 +1,154 @@
+'use client'
+
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+
+import { ThemeToggle } from '@/components/theme-provider'
+import { BtnLink, Shell } from '@/components/ui'
+import { band } from '@/lib/band'
+import { formatCountdown, formatHeaderDate, msUntilNextRound, todayRound } from '@/lib/rounds'
+import { useRoundState } from '@/lib/store'
+
+const STEPS = [
+  ['01', <>
+    <b className="text-ink">그림</b>을 그려 제출하면 정답 단어와의 <b className="text-ink">유사도</b>가 나와요.
+  </>],
+  ['02', <>더 비슷하게 될 때까지 <b className="text-ink">몇 번이든</b> 다시 그릴 수 있어요.</>],
+  ['03', <>감이 오면 <b className="text-ink">단어를 직접</b> 입력해 맞혀도 돼요.</>],
+] as const
+
+export default function LandingPage() {
+  const [round] = useState(() => todayRound())
+  const { state, ready } = useRoundState(round)
+  const today = new Date()
+
+  const played = ready && state.attempts > 0
+  const solved = ready && state.solved
+
+  return (
+    <Shell panelClassName="lg:max-w-[1080px] lg:flex-row lg:h-[620px]">
+      {/* ── 왼쪽(데스크톱) / 전체(모바일) ─────────────────────── */}
+      <div className="flex flex-1 flex-col p-7 lg:p-[52px] lg:pr-10">
+        <div className="flex items-center justify-between">
+          <div className="font-exp text-[22px] font-black tracking-[-.5px]">그맨틀</div>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] font-bold tracking-[2px] text-muted">
+              {formatHeaderDate(today)}
+            </span>
+            <ThemeToggle compact />
+          </div>
+        </div>
+
+        <div className="mt-11 lg:mt-auto">
+          <div className="text-[13px] font-bold tracking-[3px] text-accent lg:text-[14px]">
+            오늘의 회차
+          </div>
+          <div className="font-exp text-[104px] font-black leading-[.92] tracking-huge lg:text-[120px] lg:tracking-mega">
+            #{round}
+          </div>
+        </div>
+
+        <p className="pretty mt-[26px] text-[19px] font-semibold leading-[1.4] lg:mt-4 lg:text-[24px]">
+          단어 대신 <span className="text-accent">그림</span>으로 맞히는
+          <br className="lg:hidden" /> 하루 한 번 퍼즐.
+        </p>
+
+        <ol className="mt-[30px] flex flex-col gap-[14px] border-t border-line pt-[18px] lg:hidden">
+          {STEPS.map(([n, text]) => (
+            <li key={n} className="flex gap-3">
+              <span className="text-[14px] font-extrabold text-accent">{n}</span>
+              <span className="text-[14px] leading-[1.4] text-muted">{text}</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-auto pt-6 lg:mt-7 lg:pt-0">
+          {played ? <ResumeBlock solved={solved} best={state.best} rank={state.bestRank} total={state.total} /> : null}
+
+          <div className="lg:flex lg:items-center lg:gap-4">
+            <BtnLink href="/play" className="block w-full lg:w-auto lg:px-9">
+              {played ? (solved ? '오늘 결과 보기' : '이어서 그리기') : '오늘의 그림 그리기'}
+            </BtnLink>
+            <div className="mt-4 flex items-center justify-between lg:mt-0 lg:gap-5">
+              <Link href="/archive" className="text-[13px] font-bold lg:text-[14px]">
+                지난 회차 보기 →
+              </Link>
+              <span className="text-[12px] text-muted lg:hidden">손가락 예술의 시간</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 오른쪽(데스크톱 전용) — 오늘의 정답은 비밀 ────────── */}
+      <div className="dot-grid-lg relative hidden flex-1 items-center justify-center border-l border-line bg-paper lg:flex">
+        <svg
+          viewBox="0 0 100 100"
+          className="h-[60%] w-[60%]"
+          fill="none"
+          stroke="var(--ink)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M30 55 Q30 30 50 30 Q70 30 70 55 Q70 78 50 78 Q30 78 30 55 M32 40 L26 22 L44 36 M68 40 L74 22 L56 36 M42 52 h4 M54 52 h4 M48 60 l2 4 h-4 z M28 62 h-14 M28 66 h-14 M72 62 h14 M72 66 h14" />
+        </svg>
+        <span className="absolute bottom-4 text-[12px] font-bold text-muted">오늘의 정답은 비밀 🤫</span>
+      </div>
+    </Shell>
+  )
+}
+
+/** 이미 시도한 적 있으면 진행 상황을 요약해준다 (시안 8b 축약형). */
+function ResumeBlock({
+  solved,
+  best,
+  rank,
+  total,
+}: {
+  solved: boolean
+  best: number
+  rank: number
+  total: number
+}) {
+  const b = band(best)
+  const [left, setLeft] = useState(() => msUntilNextRound())
+
+  useEffect(() => {
+    const id = setInterval(() => setLeft(msUntilNextRound()), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  return (
+    <div className="mb-4 border border-line p-4 lg:max-w-[420px]">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="text-[10px] font-bold text-muted">내 최고 유사도</div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-exp text-[30px] font-black leading-none" style={{ color: b.color }}>
+              {best}
+            </span>
+            <span className="text-[13px] font-extrabold" style={{ color: b.color }}>
+              {b.icon} {b.label}
+            </span>
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="text-[10px] font-bold text-muted">순위</div>
+          <div className="font-exp text-[30px] font-black leading-none">{rank > 0 ? `${rank}등` : '—'}</div>
+          {total > 0 && <div className="text-[10px] font-bold text-muted">{total}명 중</div>}
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
+        <span className="text-[12px] font-bold text-muted">
+          {solved ? '오늘의 단어를 맞혔어요 ✓' : '다음 그림까지'}
+        </span>
+        <span className="font-exp text-[16px] font-black tracking-[1px]">{formatCountdown(left)}</span>
+      </div>
+      {solved && (
+        <BtnLink href="/result" variant="dark" size="sm" className="mt-3 block w-full">
+          정답 · 리더보드 보기
+        </BtnLink>
+      )}
+    </div>
+  )
+}

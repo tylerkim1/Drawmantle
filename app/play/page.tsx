@@ -1,0 +1,308 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useCallback, useRef, useState } from 'react'
+
+import {
+  DrawCanvas,
+  type DrawCanvasHandle,
+  type PenWidth,
+  type Stroke,
+  type Tool,
+} from '@/components/draw-canvas'
+import { DrawTools } from '@/components/draw-tools'
+import {
+  AlreadyPlayedScreen,
+  DrawSidePanel,
+  EmptyCanvasDialog,
+  FeedbackPanel,
+  GuessPanel,
+  LoadingPanel,
+} from '@/components/play-panels'
+import { ThemeToggle, useTheme } from '@/components/theme-provider'
+import { Btn, StatChip } from '@/components/ui'
+import { cx } from '@/lib/cx'
+import type { GuessResponse, ScoreResponse } from '@/lib/features'
+import { todayRound } from '@/lib/rounds'
+import { applyAttempt, useRoundState } from '@/lib/store'
+
+type Phase = 'draw' | 'submitting' | 'feedback' | 'guess'
+
+export default function PlayPage() {
+  const router = useRouter()
+  const { theme } = useTheme()
+  const [round] = useState(() => todayRound())
+  const { state, ready, update } = useRoundState(round)
+
+  const strokesRef = useRef<Stroke[]>([])
+  const canvasRef = useRef<DrawCanvasHandle>(null)
+
+  const [tool, setTool] = useState<Tool>('pen')
+  const [width, setWidth] = useState<PenWidth>(2)
+  const [strokeCount, setStrokeCount] = useState(0)
+
+  const [phase, setPhase] = useState<Phase>('draw')
+  const [result, setResult] = useState<{ score: number; prev: number | null; rank: number; total: number } | null>(null)
+  const [thumb, setThumb] = useState<string | undefined>()
+  const [showEmpty, setShowEmpty] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [guess, setGuess] = useState('')
+  const [guessBusy, setGuessBusy] = useState(false)
+  const [wrong, setWrong] = useState<{ word: string; near: boolean } | null>(null)
+
+  /* ── 제출 → 목업 유사도 API ─────────────────────────────── */
+  const submit = useCallback(async () => {
+    const api = canvasRef.current
+    if (!api || api.isEmpty()) {
+      setShowEmpty(true)
+      return
+    }
+
+    const features = api.features()
+    const shot = api.thumbnail(240)
+    const prev = state.history.length ? state.history[state.history.length - 1].score : null
+
+    setError(null)
+    setThumb(shot)
+    setPhase('submitting')
+
+    try {
+      const res = await fetch('/api/score', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ round, attempt: state.attempts + 1, features }),
+      })
+      if (!res.ok) throw new Error(`score ${res.status}`)
+      const data = (await res.json()) as ScoreResponse
+
+      update((p) => applyAttempt(p, data, shot))
+      setResult({ ...data, prev })
+      setPhase('feedback')
+    } catch {
+      setError('유사도를 가져오지 못했어요. 잠시 후 다시 제출해 주세요.')
+      setPhase('draw')
+    }
+  }, [round, state.attempts, state.history, update])
+
+  /* ── 단어 맞히기 → 목업 정답 판정 API ───────────────────── */
+  const submitGuess = useCallback(async () => {
+    const word = guess.trim()
+    if (!word || guessBusy) return
+
+    setGuessBusy(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/guess', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ round, word }),
+      })
+      if (!res.ok) throw new Error(`guess ${res.status}`)
+      const data = (await res.json()) as GuessResponse
+
+      if (data.correct) {
+        update((p) => ({ ...p, solved: true }))
+        router.push('/result')
+        return
+      }
+      setWrong({ word, near: data.near })
+      setGuess('')
+    } catch {
+      setError('판정에 실패했어요. 다시 시도해 주세요.')
+    } finally {
+      setGuessBusy(false)
+    }
+  }, [guess, guessBusy, round, router, update])
+
+  /* ── 이미 오늘의 단어를 맞힌 경우 (8b) ──────────────────── */
+  if (ready && state.solved) {
+    return (
+      <div className="flex min-h-[100dvh] justify-center bg-board lg:items-center lg:p-10">
+        <div className="flex w-full max-w-[430px] flex-col bg-card lg:min-h-0 lg:border lg:border-line lg:shadow-block">
+          <header className="flex flex-none items-center justify-between border-b border-line px-5 py-4">
+            <Link href="/" className="font-exp text-[20px] font-black text-ink no-underline hover:no-underline">
+              그맨틀
+            </Link>
+            <ThemeToggle compact />
+          </header>
+          <AlreadyPlayedScreen best={state.best} rank={state.bestRank} />
+        </div>
+      </div>
+    )
+  }
+
+  const panelOpen = phase !== 'draw'
+  const attemptNo = state.attempts
+
+  return (
+    <div className="flex min-h-[100dvh] justify-center bg-board lg:items-center lg:p-10">
+      <div className="flex w-full max-w-[430px] flex-col lg:max-w-[1090px] lg:flex-row lg:items-stretch lg:gap-[30px]">
+        {/* ══ 드로잉 판 ══════════════════════════════════════ */}
+        <div className="flex min-h-[100dvh] w-full flex-col bg-card lg:min-h-0 lg:h-[600px] lg:w-[640px] lg:flex-none lg:flex-row lg:border lg:border-line lg:shadow-block">
+          {/* 데스크톱 좌측 도구 레일 (D·2) */}
+          <div className="hidden lg:block">
+            <DrawTools
+              orientation="column"
+              tool={tool}
+              width={width}
+              onTool={setTool}
+              onWidth={setWidth}
+              canUndo={strokeCount > 0}
+              onUndo={() => canvasRef.current?.undo()}
+              onClear={() => canvasRef.current?.clear()}
+            />
+          </div>
+
+          <div className="flex flex-1 flex-col lg:p-5">
+            {/* 상단 바 */}
+            <header className="flex flex-none items-center justify-between gap-2 border-b border-line px-5 py-4 lg:mb-3 lg:border-b-0 lg:p-0">
+              <Link
+                href="/"
+                className="font-exp text-[20px] font-black text-ink no-underline hover:no-underline"
+              >
+                #{round}
+              </Link>
+              <div className="flex items-center gap-[10px]">
+                <div className="lg:hidden">
+                  <StatChip label="시도" value={attemptNo} />
+                </div>
+                <div className="lg:hidden">
+                  <StatChip label="내 최고" value={state.best || '—'} accent />
+                </div>
+                <div className="hidden text-[12px] font-bold text-muted lg:block">
+                  시도 {attemptNo} · 내 최고 <b className="text-accent">{state.best || '—'}</b>
+                </div>
+                <ThemeToggle compact />
+              </div>
+            </header>
+
+            {/* 캔버스 — 내부 좌표계가 정사각이라 표시 영역도 정사각으로 고정 */}
+            <div className="px-5 pb-2 pt-4 lg:flex lg:flex-1 lg:items-center lg:justify-center lg:p-0">
+              <div className="dot-grid relative aspect-square w-full border border-line bg-paper lg:mx-auto lg:h-full lg:w-auto lg:max-w-full">
+                <DrawCanvas
+                  ref={canvasRef}
+                  strokesRef={strokesRef}
+                  tool={tool}
+                  width={width}
+                  theme={theme}
+                  onChange={setStrokeCount}
+                />
+                {strokeCount === 0 && (
+                  <span className="pointer-events-none absolute bottom-2 left-[10px] bg-paper px-[6px] py-[2px] text-[10px] font-bold tracking-[1px] text-muted">
+                    터치로 그려보세요
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 모바일 도구 줄 */}
+            <div className="px-5 py-[6px] lg:hidden">
+              <DrawTools
+                tool={tool}
+                width={width}
+                onTool={setTool}
+                onWidth={setWidth}
+                canUndo={strokeCount > 0}
+                onUndo={() => canvasRef.current?.undo()}
+                onClear={() => canvasRef.current?.clear()}
+              />
+            </div>
+
+            {/* 제출 */}
+            <div className="mt-auto flex-none border-t border-line px-5 pb-5 pt-3 lg:mt-3 lg:border-t-0 lg:p-0">
+              {error && (
+                <p className="mb-2 border border-accent bg-hl px-3 py-2 text-[12px] font-bold text-accent">
+                  {error}
+                </p>
+              )}
+              <Btn className="w-full" onClick={submit} disabled={phase === 'submitting'}>
+                {phase === 'submitting' ? '계산 중…' : '제출하기'}
+              </Btn>
+              <p className="mt-2 text-center text-[11px] text-muted lg:hidden">
+                {attemptNo > 0 ? (
+                  <>
+                    감이 왔다면{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWrong(null)
+                        setPhase('guess')
+                      }}
+                      className="font-bold text-accent underline"
+                    >
+                      단어 맞히기 →
+                    </button>
+                  </>
+                ) : (
+                  '정답 단어는 절대 보이지 않아요 🤫'
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* ══ 사이드 패널 — 모바일에선 전체 화면 ═════════════ */}
+        <aside
+          className={cx(
+            'bg-card',
+            panelOpen ? 'fixed inset-0 z-40 flex animate-dm-rise flex-col' : 'hidden',
+            'lg:static lg:z-auto lg:flex lg:h-[600px] lg:w-[410px] lg:flex-none lg:animate-none lg:border lg:border-line lg:shadow-block',
+          )}
+        >
+          {phase === 'draw' && (
+            <DrawSidePanel
+              round={round}
+              attempts={attemptNo}
+              best={state.best}
+              rank={state.bestRank}
+              total={state.total}
+              onGuess={() => {
+                setWrong(null)
+                setPhase('guess')
+              }}
+            />
+          )}
+
+          {phase === 'submitting' && <LoadingPanel round={round} attempt={attemptNo + 1} />}
+
+          {phase === 'feedback' && result && (
+            <FeedbackPanel
+              round={round}
+              attempt={attemptNo}
+              score={result.score}
+              prev={result.prev}
+              rank={result.rank}
+              total={result.total}
+              thumb={thumb}
+              onRedraw={() => setPhase('draw')}
+              onGuess={() => {
+                setWrong(null)
+                setPhase('guess')
+              }}
+            />
+          )}
+
+          {phase === 'guess' && (
+            <GuessPanel
+              round={round}
+              best={state.best}
+              value={guess}
+              onChange={setGuess}
+              onSubmit={submitGuess}
+              onBack={() => {
+                setWrong(null)
+                setPhase('draw')
+              }}
+              busy={guessBusy}
+              wrong={wrong}
+            />
+          )}
+        </aside>
+      </div>
+
+      {showEmpty && <EmptyCanvasDialog onClose={() => setShowEmpty(false)} />}
+    </div>
+  )
+}

@@ -1,0 +1,146 @@
+'use client'
+
+/** 회차별 플레이 기록 — localStorage. 서버가 없으므로 진행 상황은 전부 로컬. */
+
+import { useCallback, useEffect, useState } from 'react'
+
+import { NICK_ADJ, NICK_ANI } from './leaderboard'
+
+export type Attempt = { score: number; rank: number; total: number; at: number }
+
+export type RoundState = {
+  round: number
+  attempts: number
+  best: number
+  bestRank: number
+  total: number
+  history: Attempt[]
+  solved: boolean
+  /** 최고점 그림의 썸네일 dataURL */
+  thumb?: string
+}
+
+const NS = 'drawmantle:v1'
+const key = (round: number) => `${NS}:round:${round}`
+
+export function emptyRound(round: number): RoundState {
+  return { round, attempts: 0, best: 0, bestRank: 0, total: 0, history: [], solved: false }
+}
+
+export function readRound(round: number): RoundState {
+  if (typeof window === 'undefined') return emptyRound(round)
+  try {
+    const raw = window.localStorage.getItem(key(round))
+    if (!raw) return emptyRound(round)
+    const parsed = JSON.parse(raw) as Partial<RoundState>
+    return { ...emptyRound(round), ...parsed, round }
+  } catch {
+    return emptyRound(round)
+  }
+}
+
+export function writeRound(state: RoundState) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(key(state.round), JSON.stringify(state))
+  } catch {
+    // 용량 초과 등 — 저장 실패해도 플레이는 계속된다.
+  }
+  window.dispatchEvent(new CustomEvent('drawmantle:changed', { detail: state.round }))
+}
+
+/**
+ * 리더보드에 표시할 내 닉네임. 첫 플레이 때 한 번 정해두고 계속 쓴다.
+ * (서버에서는 '나' — 마운트 후 useNickname 이 실제 값으로 바꾼다.)
+ */
+export function getNickname(): string {
+  if (typeof window === 'undefined') return '나'
+  try {
+    const saved = window.localStorage.getItem(`${NS}:nick`)
+    if (saved) return saved
+    const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+    const nick = `${pick(NICK_ADJ)} ${pick(NICK_ANI)}${Math.floor(Math.random() * 300) + 1}`
+    window.localStorage.setItem(`${NS}:nick`, nick)
+    return nick
+  } catch {
+    return '나'
+  }
+}
+
+export function useNickname(): string {
+  const [nick, setNick] = useState('나')
+  useEffect(() => setNick(getNickname()), [])
+  return nick
+}
+
+/** 아카이브용 — 저장된 회차 전부 */
+export function readAllRounds(): Record<number, RoundState> {
+  const out: Record<number, RoundState> = {}
+  if (typeof window === 'undefined') return out
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i)
+      if (!k || !k.startsWith(`${NS}:round:`)) continue
+      const n = Number(k.slice(`${NS}:round:`.length))
+      if (Number.isFinite(n)) out[n] = readRound(n)
+    }
+  } catch {
+    /* noop */
+  }
+  return out
+}
+
+/**
+ * 회차 상태 훅.
+ * SSR 에서는 빈 상태를 돌려주고 마운트 후 localStorage 값을 읽는다(하이드레이션 불일치 방지).
+ * `ready` 가 false 인 동안은 스켈레톤을 그리면 된다.
+ */
+export function useRoundState(round: number) {
+  const [state, setState] = useState<RoundState>(() => emptyRound(round))
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    setState(readRound(round))
+    setReady(true)
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent).detail
+      if (detail === round) setState(readRound(round))
+    }
+    window.addEventListener('drawmantle:changed', onChange)
+    return () => window.removeEventListener('drawmantle:changed', onChange)
+  }, [round])
+
+  /**
+   * 저장 → 상태 반영 순서로 동기 처리한다.
+   * setState 업데이터 안에서 저장하면 (정답 직후 라우팅처럼) 업데이터가 실행되기 전에
+   * 언마운트될 때 기록이 통째로 날아간다. 진실의 출처는 localStorage 쪽에 둔다.
+   */
+  const update = useCallback(
+    (fn: (prev: RoundState) => RoundState) => {
+      const next = fn(readRound(round))
+      writeRound(next)
+      setState(next)
+    },
+    [round],
+  )
+
+  return { state, ready, update }
+}
+
+/** 제출 1회 반영 — 최고점/썸네일 갱신 포함 */
+export function applyAttempt(
+  prev: RoundState,
+  result: { score: number; rank: number; total: number },
+  thumb?: string,
+): RoundState {
+  const isBest = result.score > prev.best
+  return {
+    ...prev,
+    attempts: prev.attempts + 1,
+    best: isBest ? result.score : prev.best,
+    bestRank: isBest ? result.rank : prev.bestRank,
+    total: result.total,
+    history: [...prev.history, { ...result, at: Date.now() }],
+    thumb: isBest && thumb ? thumb : prev.thumb,
+  }
+}
