@@ -21,7 +21,7 @@ import {
   LoadingPanel,
 } from '@/components/play-panels'
 import { ThemeToggle, useTheme } from '@/components/theme-provider'
-import { Btn, StatChip } from '@/components/ui'
+import { Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
 import { todayRound } from '@/lib/rounds'
@@ -168,23 +168,18 @@ export default function PlayPage() {
 
           <div className="flex flex-1 flex-col lg:p-5">
             {/* 상단 바 */}
-            <header className="flex flex-none items-center justify-between gap-2 border-b border-line px-5 py-4 lg:mb-3 lg:border-b-0 lg:p-0">
+            <header className="flex flex-none items-center justify-between gap-2 border-b border-line bg-cold px-5 py-3 text-white lg:mb-3 lg:border lg:border-line lg:px-4">
               <Link
                 href="/"
-                className="font-exp text-[20px] font-black text-ink no-underline hover:no-underline"
+                className="font-exp text-[18px] font-black text-white no-underline hover:text-white hover:no-underline"
               >
-                #{round}
+                ✏️ 그리기 <span className="opacity-75">#{round}</span>
               </Link>
-              <div className="flex items-center gap-[10px]">
-                <div className="lg:hidden">
-                  <StatChip label="시도" value={attemptNo} />
-                </div>
-                <div className="lg:hidden">
-                  <StatChip label="내 최고" value={state.best || '—'} accent />
-                </div>
-                <div className="hidden text-[12px] font-bold text-muted lg:block">
-                  시도 {attemptNo} · 내 최고 <b className="text-accent">{state.best || '—'}</b>
-                </div>
+              <div className="flex items-center gap-3 text-[12px] font-bold">
+                <span>시도 {attemptNo}</span>
+                <span>
+                  내 최고 <b>{state.best || '—'}</b>
+                </span>
                 <ThemeToggle compact />
               </div>
             </header>

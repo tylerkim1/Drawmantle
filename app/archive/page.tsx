@@ -138,9 +138,6 @@ function ArchiveCard({
           <div className="font-exp text-[22px] font-black leading-none" style={{ color: b.color }}>
             {state!.best}
           </div>
-          <div className="text-[10px] font-extrabold" style={{ color: b.color }}>
-            {b.icon} {b.label}
-          </div>
           <div className={cx('text-[10px] font-extrabold', solved ? 'text-accent' : 'text-muted')}>
             {solved ? '맞힘 ✓' : '미완성'}
           </div>

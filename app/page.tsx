@@ -127,9 +127,6 @@ function ResumeBlock({
             <span className="font-exp text-[30px] font-black leading-none" style={{ color: b.color }}>
               {best}
             </span>
-            <span className="text-[13px] font-extrabold" style={{ color: b.color }}>
-              {b.icon} {b.label}
-            </span>
           </div>
         </div>
         <div className="text-right">

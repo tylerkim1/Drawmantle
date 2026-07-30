@@ -8,7 +8,7 @@ import { GridTile, ListRow, PodiumRow } from '@/components/leaderboard'
 import { ShareCard } from '@/components/share-card'
 import { ThemeToggle } from '@/components/theme-provider'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
-import { band, topPercent } from '@/lib/band'
+import { topPercent } from '@/lib/band'
 import type { Entry } from '@/lib/leaderboard'
 import type { Leaderboard } from '@/lib/leaderboard-store'
 import { answerForRound, formatShortDate, dateForRound, todayRound } from '@/lib/rounds'
@@ -106,7 +106,6 @@ function ResultInner() {
   // 않으므로(남의 그림은 점수 기반 플레이스홀더) 맞히기 전에도 보여준다.
   const answer = revealed ? answerForRound(round) : null
   const played = state.attempts > 0
-  const b = band(state.best)
 
   return (
     <div className="flex min-h-[100dvh] justify-center bg-board lg:items-start lg:p-10">
@@ -132,7 +131,7 @@ function ResultInner() {
               {/* 모바일 — 390px 에서 단어가 잘리지 않도록 두 줄로 끊는다 */}
               <div className="mt-3 flex flex-col gap-[2px] text-[13px] font-bold lg:hidden">
                 <span className="whitespace-nowrap">
-                  내 기록 <b className="text-[16px]">{state.best}점</b> · {b.icon} {b.label}
+                  내 기록 <b className="text-[16px]">{state.best}점</b>
                 </span>
                 <span className="whitespace-nowrap opacity-90">
                   {total}명 중 {myRank}등 · 상위 {topPercent(myRank, total)}% · {state.attempts}번 시도
@@ -144,9 +143,6 @@ function ResultInner() {
                 <div>
                   <div className="text-[11px] font-bold opacity-80">내 최고</div>
                   <div className="font-exp text-[34px] font-black leading-none">{state.best}</div>
-                  <div className="text-[11px] font-extrabold">
-                    {b.icon} {b.label}
-                  </div>
                 </div>
                 <div>
                   <div className="text-[11px] font-bold opacity-80">순위</div>
@@ -221,9 +217,6 @@ function ResultInner() {
                 </Btn>
               </div>
             )}
-            <p className="px-8 pb-6 text-center text-[13px] text-muted">
-              내 그림은 빨간 테두리로 항상 강조돼요
-            </p>
           </div>
 
           </>

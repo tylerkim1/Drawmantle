@@ -123,10 +123,6 @@ export function FeedbackPanel({
                 </span>
               )}
             </div>
-            {/* 숫자 옆에는 항상 온도 라벨 */}
-            <div className="mt-[2px] text-[16px] font-extrabold" style={{ color: b.color }}>
-              {b.icon} {b.label}
-            </div>
           </div>
         </div>
 
@@ -247,10 +243,7 @@ export function GuessPanel({
               단어를 적어보세요
             </h2>
             <p className="mt-[10px] text-[14px] text-muted">
-              내 최고 유사도{' '}
-              <b style={{ color: b.color }}>
-                {best} · {b.icon} {b.label}
-              </b>
+              내 최고 유사도 <b style={{ color: b.color }}>{best}</b>
             </p>
           </>
         )}
@@ -326,9 +319,6 @@ export function DrawSidePanel({
           <>
             <div className="font-exp text-[96px] font-black leading-[.85]" style={{ color: b.color }}>
               {best}
-            </div>
-            <div className="mt-1 text-[18px] font-extrabold" style={{ color: b.color }}>
-              {b.icon} {b.label}
             </div>
           </>
         ) : (
@@ -442,9 +432,6 @@ export function AlreadyPlayedScreen({
           <div className="text-[10px] font-bold text-muted">최고 유사도</div>
           <div className="font-exp text-[30px] font-black" style={{ color: b.color }}>
             {best}
-          </div>
-          <div className="text-[11px] font-extrabold" style={{ color: b.color }}>
-            {b.icon} {b.label}
           </div>
         </div>
         <div className="w-[2px] bg-line" />

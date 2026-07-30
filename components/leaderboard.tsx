@@ -29,10 +29,6 @@ export function PodiumRow({ entry }: { entry: Entry }) {
           {entry.nick}
           {entry.me && <span className="ml-[6px] bg-accent px-[6px] py-px text-[10px] text-white">나</span>}
         </div>
-        {/* 숫자 옆에는 언제나 온도 라벨 */}
-        <div className="text-[12px] font-bold" style={{ color: b.color }}>
-          {b.icon} {b.label}
-        </div>
       </div>
       <div className="font-exp text-[30px] font-black" style={{ color: b.color }}>
         {entry.score}
@@ -63,9 +59,6 @@ export const ListRow = forwardRef<HTMLDivElement, { entry: Entry }>(function Lis
       <div className="flex-none text-right">
         <div className="font-exp text-[20px] font-black leading-none" style={{ color: b.color }}>
           {entry.score}
-        </div>
-        <div className="text-[9px] font-bold" style={{ color: b.color }}>
-          {b.icon} {b.label}
         </div>
       </div>
     </div>
@@ -111,9 +104,7 @@ export const GridTile = forwardRef<HTMLDivElement, { entry: Entry }>(function Gr
           {entry.score}
         </span>
       </div>
-      <span className="sr-only">
-        {entry.score}점 · {b.label}
-      </span>
+      <span className="sr-only">{entry.score}점</span>
     </div>
   )
 })

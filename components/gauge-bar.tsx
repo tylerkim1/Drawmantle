@@ -93,13 +93,6 @@ export function ScoreWithBand({
     lg: 'text-[60px]',
     xl: 'text-[96px]',
   }[size]
-  const lbl = {
-    sm: 'text-[10px]',
-    md: 'text-[13px]',
-    lg: 'text-[16px]',
-    xl: 'text-[18px]',
-  }[size]
-
   return (
     <div className={cx('flex flex-col', className)}>
       <div className="flex items-baseline gap-2">
@@ -112,9 +105,6 @@ export function ScoreWithBand({
             {Math.abs(delta)}
           </span>
         )}
-      </div>
-      <div className={cx('font-extrabold', lbl)} style={{ color: b.color }}>
-        {b.icon} {b.label}
       </div>
     </div>
   )

@@ -102,14 +102,12 @@ async function renderShareImage(data: ShareData): Promise<string> {
 
   ctx.fillStyle = muted
   ctx.font = '700 11px Archivo, system-ui, sans-serif'
-  ctx.fillText(`차갑다 → 뜨겁다 · ${data.trail.length}번의 시도`, center, 132)
+  ctx.fillText(`${data.trail.length}번의 시도`, center, 132)
 
-  // 점수 + 온도 라벨 (항상 함께)
+  // 점수
   ctx.fillStyle = bandColor
   ctx.font = '900 76px Archivo, system-ui, sans-serif'
-  ctx.fillText(String(data.score), center, 214)
-  ctx.font = '800 17px Archivo, system-ui, sans-serif'
-  ctx.fillText(`${b.icon} ${b.label}`, center, 240)
+  ctx.fillText(String(data.score), center, 220)
 
   // 구분선 + 순위
   ctx.strokeStyle = line
@@ -167,7 +165,7 @@ export function ShareCard({ data }: { data: ShareData }) {
             await nav.share({
               files: [file],
               title: `그맨틀 #${data.round}`,
-              text: `그맨틀 #${data.round} · ${data.score} ${b.label} · ${data.total}명 중 ${data.rank}등`,
+              text: `그맨틀 #${data.round} · ${data.score}점 · ${data.total}명 중 ${data.rank}등`,
             })
             return
           }
@@ -195,7 +193,7 @@ export function ShareCard({ data }: { data: ShareData }) {
     } finally {
       setBusy(false)
     }
-  }, [b.label, data])
+  }, [data])
 
   const trail = data.trail.slice(-9)
 
@@ -217,19 +215,16 @@ export function ShareCard({ data }: { data: ShareData }) {
               key={i}
               className="h-[26px] w-[26px] border border-line"
               style={{ background: `var(--${band(s).key})` }}
-              title={`${i + 1}번째 시도 · ${s} ${band(s).label}`}
+              title={`${i + 1}번째 시도 · ${s}점`}
             />
           ))}
         </div>
         <div className="mt-2 text-[11px] font-bold text-muted">
-          차갑다 → 뜨겁다 · {data.trail.length}번의 시도
+          {data.trail.length}번의 시도
         </div>
 
         <div className="mt-5 font-exp text-[76px] font-black leading-[.9]" style={{ color: b.color }}>
           {data.score}
-        </div>
-        <div className="text-[17px] font-extrabold" style={{ color: b.color }}>
-          {b.icon} {b.label}
         </div>
 
         <div className="mt-3 border-t border-line pt-3 text-[14px] font-bold">
