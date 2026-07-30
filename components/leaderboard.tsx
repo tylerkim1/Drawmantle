@@ -2,7 +2,7 @@
 
 import { forwardRef } from 'react'
 
-import { SketchTile } from '@/components/ui'
+import { HiddenSketch, SketchTile } from '@/components/ui'
 import { band } from '@/lib/band'
 import { cx } from '@/lib/cx'
 import { MEDALS, type Entry } from '@/lib/leaderboard'
@@ -18,7 +18,7 @@ export function PodiumRow({ entry }: { entry: Entry }) {
       )}
     >
       <div className="w-[34px] flex-none text-center text-[26px]">{MEDALS[entry.rank]}</div>
-      <SketchTile d={entry.d} thumb={entry.thumb} strokeWidth={3} className="h-[60px] w-[60px]" />
+      <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} strokeWidth={3} className="h-[60px] w-[60px]" />
       <div className="min-w-0 flex-1">
         <div
           className={cx(
@@ -53,7 +53,7 @@ export const ListRow = forwardRef<HTMLDivElement, { entry: Entry }>(function Lis
       )}
     >
       <div className="w-[34px] flex-none font-exp text-[15px] font-black text-muted">#{entry.rank}</div>
-      <SketchTile d={entry.d} thumb={entry.thumb} className="h-[38px] w-[38px]" />
+      <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} className="h-[38px] w-[38px]" />
       <div className="flex min-w-0 flex-1 items-center gap-[6px]">
         <span className={cx('truncate text-[14px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
           {entry.nick}
@@ -83,7 +83,9 @@ export const GridTile = forwardRef<HTMLDivElement, { entry: Entry }>(function Gr
         entry.me ? 'border-accent' : 'border-line',
       )}
     >
-      {entry.thumb ? (
+      {entry.hidden ? (
+        <HiddenSketch />
+      ) : entry.thumb ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={entry.thumb} alt={`${entry.nick}의 그림`} className="h-full w-full object-contain" />
       ) : (

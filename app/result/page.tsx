@@ -12,7 +12,6 @@ import { band, topPercent } from '@/lib/band'
 import type { Entry } from '@/lib/leaderboard'
 import type { Leaderboard } from '@/lib/leaderboard-store'
 import { answerForRound, formatShortDate, dateForRound, todayRound } from '@/lib/rounds'
-import { sketchForScore } from '@/lib/sketches'
 import { getPlayerId, useNickname, useRoundState } from '@/lib/store'
 
 export default function ResultPage() {
@@ -35,12 +34,16 @@ function ResultInner() {
 
   const nick = useNickname()
 
-  // 공용 리더보드를 서버에서 가져온다. 내 최고점이 바뀌면 다시 불러온다.
+  // 공용 리더보드를 서버에서 가져온다. 남의 진짜 그림(thumbs)은 정답을 맞힌 뒤
+  // (또는 지난 회차)에만 함께 받아 정답 유출을 막는다.
   const [lb, setLb] = useState<Leaderboard | null>(null)
   useEffect(() => {
     let cancelled = false
     const pid = getPlayerId()
-    fetch(`/api/leaderboard?round=${round}&playerId=${encodeURIComponent(pid)}`)
+    const url =
+      `/api/leaderboard?round=${round}&playerId=${encodeURIComponent(pid)}` +
+      (revealed ? '&thumbs=1' : '')
+    fetch(url)
       .then((r) => (r.ok ? (r.json() as Promise<Leaderboard>) : null))
       .then((d) => {
         if (!cancelled) setLb(d ?? { total: 0, entries: [], me: null })
@@ -51,28 +54,29 @@ function ResultInner() {
     return () => {
       cancelled = true
     }
-  }, [round, state.best])
+  }, [round, state.best, revealed])
 
   const rows: Entry[] = useMemo(() => {
     if (!lb) return []
-    const list: Entry[] = lb.entries.map((e) => ({
-      rank: e.rank,
-      nick: e.me ? nick || e.nick : e.nick,
-      score: e.score,
-      d: sketchForScore(e.score),
-      me: e.me,
-      thumb: e.me ? state.thumb : undefined,
-    }))
+    const toEntry = (
+      e: { rank: number; nick: string; score: number; me: boolean; thumb?: string },
+    ): Entry => {
+      // 내 그림은 로컬 캔버스 썸네일을 쓰고, 남의 그림은 공개 후에만 보인다.
+      const thumb = e.me ? state.thumb : e.thumb
+      return {
+        rank: e.rank,
+        nick: e.me ? nick || e.nick : e.nick,
+        score: e.score,
+        d: '',
+        me: e.me,
+        thumb,
+        hidden: !e.me && !thumb,
+      }
+    }
+    const list = lb.entries.map(toEntry)
     // 내가 상위 목록 밖이면(참여자가 아주 많을 때) 내 줄을 따로 덧붙인다.
     if (lb.me && !list.some((r) => r.me)) {
-      list.push({
-        rank: lb.me.rank,
-        nick: nick || lb.me.nick,
-        score: lb.me.score,
-        d: sketchForScore(lb.me.score),
-        me: true,
-        thumb: state.thumb,
-      })
+      list.push(toEntry({ ...lb.me, me: true }))
     }
     return list
   }, [lb, nick, state.thumb])
@@ -81,10 +85,11 @@ function ResultInner() {
   const total = lb?.total ?? 0
   const top3 = rows.slice(0, 3)
 
-  // 수백 개 대응 — 처음엔 일부만 그리고 "더 보기". 내 순위는 항상 포함시킨다.
+  // 처음엔 일부만 그리고 "더 보기". 내 순위는 항상 포함시킨다.
   const [limit, setLimit] = useState(() => Math.max(60, myRank + 6))
   const rest = rows.slice(3, Math.max(limit, myRank + 6))
-  const remaining = total - 3 - rest.length
+  // 실제로 불러온 행 기준으로 "더 보기" 개수를 계산한다(과대 표기 방지).
+  const remaining = Math.max(0, rows.length - 3 - rest.length)
 
   const myRowRef = useRef<HTMLDivElement>(null)
   const myTileRef = useRef<HTMLDivElement>(null)

@@ -10,8 +10,10 @@ export type Entry = {
   score: number
   d: string
   me: boolean
-  /** 내 기록일 때만 — 실제로 그린 그림의 dataURL */
+  /** 실제로 그린 그림의 dataURL(내 기록, 또는 정답 공개 후 남의 기록) */
   thumb?: string
+  /** 아직 공개 전이라 그림을 가리고 placeholder("?")를 보여줄지 */
+  hidden?: boolean
 }
 
 export const NICK_ADJ = [

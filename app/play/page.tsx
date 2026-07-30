@@ -63,6 +63,8 @@ export default function PlayPage() {
     const features = api.features()
     const image = api.modelImage()
     const shot = api.thumbnail(240)
+    // 리더보드 저장용 — 작게 만들어 용량/응답을 가볍게 유지한다.
+    const storeThumb = api.thumbnail(120)
     const prev = state.history.length ? state.history[state.history.length - 1].score : null
 
     setError(null)
@@ -80,6 +82,7 @@ export default function PlayPage() {
           image,
           playerId: getPlayerId(),
           nick: getNickname(),
+          thumb: storeThumb,
         }),
       })
       if (!res.ok) throw new Error(`score ${res.status}`)

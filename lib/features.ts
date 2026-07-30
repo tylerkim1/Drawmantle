@@ -25,6 +25,8 @@ export type ScoreRequest = {
   /** 공용 리더보드용 — 브라우저별 고정 ID와 표시 닉네임. */
   playerId?: string
   nick?: string
+  /** 리더보드에 저장할 작은 썸네일 dataURL(정답 공개 후에만 남에게 보임). */
+  thumb?: string
 }
 
 export type ScoreResponse = {

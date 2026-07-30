@@ -155,25 +155,50 @@ export function SectionLabel({ children, className }: { children: ReactNode; cla
 export function SketchTile({
   d,
   thumb,
+  hidden,
   className,
   strokeWidth = 4,
 }: {
   d: string
   thumb?: string
+  /** 공개 전 남의 그림 — 그림 대신 "?" placeholder 를 보여준다. */
+  hidden?: boolean
   className?: string
   strokeWidth?: number
 }) {
   return (
     <div className={cx('flex-none border border-line bg-paper', className)}>
-      {thumb ? (
-        // 내 그림은 실제로 그린 캔버스를 쓴다.
+      {hidden ? (
+        <HiddenSketch />
+      ) : thumb ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={thumb} alt="내 그림" className="h-full w-full object-contain" />
+        <img src={thumb} alt="그림" className="h-full w-full object-contain" />
       ) : (
         <svg viewBox="0 0 100 100" className="h-full w-full" fill="none" stroke="var(--ink)" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
           <path d={d} />
         </svg>
       )}
+    </div>
+  )
+}
+
+/** 공개 전 그림 자리 — 흐린 배경 + "?" 로 placeholder 임을 분명히 한다. */
+export function HiddenSketch({ className }: { className?: string }) {
+  return (
+    <div className={cx('flex h-full w-full items-center justify-center bg-field', className)}>
+      <svg viewBox="0 0 100 100" className="h-full w-full">
+        <text
+          x="50"
+          y="52"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize="54"
+          fontWeight="800"
+          fill="var(--muted)"
+        >
+          ?
+        </text>
+      </svg>
     </div>
   )
 }
