@@ -1,12 +1,15 @@
 /**
  * 회차 · 정답 단어.
- * 시안 보드 기준: 2026-07-29 = #142(고양이), #141 강아지, #140 집, #139 사과.
+ * ANCHOR.date 가 #1(첫 회차)이고, 하루 지날 때마다 회차가 +1 되면서 ANSWERS 를
+ * 앞에서 뒤로 순서대로 진행한다. 목록 끝에 도달하면 다시 처음으로 순환한다.
+ * ※ 정식 오픈 날짜를 #1 로 삼으려면 ANCHOR.date 만 그 날짜로 바꾸면 된다.
  */
 
-export const ANCHOR = { date: '2026-07-29', round: 142 } as const
+export const ANCHOR = { date: '2026-07-30', round: 1 } as const
 
 /**
- * 정답 목록 — index 0 이 앵커 회차(#142), 뒤로 갈수록 과거 회차.
+ * 정답 목록 — index 0 이 #1(첫날), 뒤로 갈수록 다음 날 회차.
+ * 즉 "오늘의 정답"을 바꾸려면 이 배열의 맨 앞 항목을 고치면 된다.
  * SketchCLIP의 open-vocabulary 텍스트 인코더에 넣을 영어 라벨도 함께 둔다.
  */
 const ANSWERS = [
@@ -66,20 +69,22 @@ export function dateForRound(round: number): Date {
   return d
 }
 
+/** 회차 → ANSWERS 인덱스. #1 이 index 0, 이후 날마다 앞으로 진행하며 순환. */
+function answerIndex(round: number): number {
+  const forward = round - ANCHOR.round // 0 = 첫날(#1), 1 = 다음 날 …
+  return ((forward % ANSWERS.length) + ANSWERS.length) % ANSWERS.length
+}
+
 /** 회차 → 정답 단어. 서버/클라이언트 공통. */
 export function answerForRound(round: number): string {
-  const back = ANCHOR.round - round // 0 = 오늘, 1 = 어제 …
-  const i = ((back % ANSWERS.length) + ANSWERS.length) % ANSWERS.length
-  return ANSWERS[i].word
+  return ANSWERS[answerIndex(round)].word
 }
 
 /** 서버의 zero-shot 분류에 사용하는 전체 후보군과 해당 회차의 정답 라벨. */
 export function visionLabelsForRound(round: number): { candidates: string[]; target: string } {
-  const back = ANCHOR.round - round
-  const i = ((back % ANSWERS.length) + ANSWERS.length) % ANSWERS.length
   return {
     candidates: ANSWERS.map((answer) => answer.visionLabel),
-    target: ANSWERS[i].visionLabel,
+    target: ANSWERS[answerIndex(round)].visionLabel,
   }
 }
 

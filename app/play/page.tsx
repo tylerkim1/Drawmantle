@@ -247,6 +247,12 @@ export default function PlayPage() {
                   '정답 단어는 절대 보이지 않아요 🤫'
                 )}
               </p>
+              <Link
+                href="/result"
+                className="mt-1 block text-center text-[11px] font-bold text-accent lg:hidden"
+              >
+                🏆 리더보드 보기
+              </Link>
             </div>
           </div>
         </div>

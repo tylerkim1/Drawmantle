@@ -97,54 +97,29 @@ function ResultInner() {
     return <div className="min-h-[100dvh] bg-board" />
   }
 
-  /* ── 아직 못 맞힌 오늘 회차 — 정답은 끝까지 숨긴다 ─────── */
-  if (!revealed) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-board p-6">
-        <div className="w-full max-w-[430px] border border-line bg-card p-8 text-center shadow-block">
-          <div className="text-[40px]">🤫</div>
-          <h1 className="mt-3 font-exp text-[22px] font-black leading-[1.25]">
-            아직 오늘의 단어를
-            <br />
-            맞히지 않았어요
-          </h1>
-          <p className="pretty mt-3 text-[14px] leading-[1.5] text-muted">
-            정답과 리더보드는 단어를 맞힌 뒤에 열려요. 유사도를 더 올려볼까요?
-          </p>
-          {state.best > 0 && (
-            <div className="mt-5 border border-line px-4 py-3 text-[14px] font-bold">
-              내 최고 유사도{' '}
-              <span style={{ color: band(state.best).color }}>
-                {state.best} · {band(state.best).icon} {band(state.best).label}
-              </span>
-            </div>
-          )}
-          <BtnLink href="/play" className="mt-5 block w-full">
-            {state.attempts > 0 ? '이어서 그리기' : '오늘의 그림 그리기'}
-          </BtnLink>
-          <BtnLink href="/archive" variant="ghost" size="sm" className="mt-3 block w-full">
-            지난 회차 보기
-          </BtnLink>
-        </div>
-      </div>
-    )
-  }
-
-  const answer = answerForRound(round)
+  // 정답은 맞힌 뒤(또는 지난 회차)에만 공개한다. 리더보드는 정답을 노출하지
+  // 않으므로(남의 그림은 점수 기반 플레이스홀더) 맞히기 전에도 보여준다.
+  const answer = revealed ? answerForRound(round) : null
   const played = state.attempts > 0
   const b = band(state.best)
 
   return (
     <div className="flex min-h-[100dvh] justify-center bg-board lg:items-start lg:p-10">
       <div className="flex w-full max-w-[430px] flex-col bg-card lg:max-w-[1080px] lg:border lg:border-line lg:shadow-block">
-        {/* ══ 헤더 — 정답 공개 ═══════════════════════════════ */}
+        {/* ══ 헤더 — 정답은 맞힌 뒤에만 공개 ═══════════════════ */}
         <header className="flex-none border-b border-line bg-accent px-6 py-6 text-white lg:flex lg:items-end lg:justify-between lg:px-8 lg:py-7">
           <div>
             <div className="text-[12px] font-extrabold tracking-[3px] opacity-85">
-              #{round} · 정답 공개
+              #{round} · {revealed ? '정답 공개' : '리더보드'}
               {isPast && <span className="ml-2 opacity-70">{formatShortDate(dateForRound(round))}</span>}
             </div>
-            <h1 className="mt-1 font-exp text-[44px] font-black leading-none lg:text-[52px]">{answer}</h1>
+            {revealed ? (
+              <h1 className="mt-1 font-exp text-[44px] font-black leading-none lg:text-[52px]">{answer}</h1>
+            ) : (
+              <h1 className="mt-1 font-exp text-[30px] font-black leading-none lg:text-[38px]">
+                🤫 정답은 아직 비밀
+              </h1>
+            )}
           </div>
 
           {played ? (
@@ -184,6 +159,17 @@ function ResultInner() {
             <div className="mt-3 text-[13px] font-bold lg:mt-0">이 회차는 참여하지 않았어요</div>
           )}
         </header>
+
+        {!revealed && (
+          <div className="flex flex-none flex-col gap-2 border-b border-line bg-hl px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] font-bold leading-[1.5] text-ink">
+              단어를 맞히면 정답이 공개돼요. 리더보드는 미리 둘러볼 수 있어요 🤫
+            </p>
+            <BtnLink href="/play" size="sm" className="flex-none">
+              {played ? '이어서 그리기' : '오늘의 그림 그리기'}
+            </BtnLink>
+          </div>
+        )}
 
         <div className="flex-1">
           {rows.length === 0 ? (

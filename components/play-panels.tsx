@@ -157,13 +157,18 @@ export function FeedbackPanel({
         </div>
       </div>
 
-      <div className="flex flex-none gap-[10px] border-t border-line px-6 pb-6 pt-4">
-        <Btn variant="ghost" size="sm" className="flex-1 text-[15px]" onClick={onRedraw}>
-          다시 그리기
-        </Btn>
-        <Btn size="sm" className="flex-1 text-[15px]" onClick={onGuess}>
-          단어 맞히기
-        </Btn>
+      <div className="flex-none border-t border-line px-6 pb-6 pt-4">
+        <div className="flex gap-[10px]">
+          <Btn variant="ghost" size="sm" className="flex-1 text-[15px]" onClick={onRedraw}>
+            다시 그리기
+          </Btn>
+          <Btn size="sm" className="flex-1 text-[15px]" onClick={onGuess}>
+            단어 맞히기
+          </Btn>
+        </div>
+        <BtnLink href="/result" variant="ghost" size="sm" className="mt-[10px] block w-full text-[14px]">
+          🏆 리더보드 보기
+        </BtnLink>
       </div>
     </div>
   )
@@ -360,6 +365,10 @@ export function DrawSidePanel({
           정답 단어는 절대 보이지 않아요 🤫 · 그림을 제출하면 유사도가 계산돼요.
         </p>
       )}
+
+      <BtnLink href="/result" variant="ghost" size="sm" className="mt-3 block w-full text-[14px]">
+        🏆 리더보드 보기
+      </BtnLink>
     </div>
   )
 }
