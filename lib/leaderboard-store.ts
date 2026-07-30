@@ -13,9 +13,6 @@ const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
 const redis = url && token ? new Redis({ url, token }) : null
 
-/** 90일 뒤 회차 데이터 자동 만료 — 저장소를 가볍게 유지한다. */
-const ROUND_TTL_SECONDS = 60 * 60 * 24 * 90
-
 const zKey = (round: number) => `lb:${round}`
 const nickKey = (round: number) => `lb:${round}:nick`
 
@@ -34,12 +31,10 @@ export async function submitScore(
 ): Promise<{ rank: number; total: number }> {
   if (!redis) return { rank: 1, total: 1 }
 
+  // 기존 최고보다 높을 때만 갱신(gt). 데이터가 작아 TTL 없이 두어도 무료 용량에
+  // 수년치가 들어가고, 제출당 Redis 명령 수도 아낄 수 있다.
   await redis.zadd(zKey(round), { gt: true }, { score, member: playerId })
   await redis.hset(nickKey(round), { [playerId]: nick })
-  await Promise.all([
-    redis.expire(zKey(round), ROUND_TTL_SECONDS),
-    redis.expire(nickKey(round), ROUND_TTL_SECONDS),
-  ])
 
   const [rank, total] = await Promise.all([
     redis.zrevrank(zKey(round), playerId),
