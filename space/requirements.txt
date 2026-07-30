@@ -1,0 +1,9 @@
+# CPU-only torch keeps the image small (no ~2GB CUDA payload).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.2.2+cpu
+numpy==1.26.4
+pillow==10.4.0
+ftfy==6.2.3
+regex==2024.11.6
+fastapi==0.115.0
+uvicorn[standard]==0.30.6

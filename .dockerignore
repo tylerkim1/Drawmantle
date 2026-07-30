@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+.models
+.venv-sketchclip
+.verify
+out
+build
+*.log
+Drawmantle.dc.html

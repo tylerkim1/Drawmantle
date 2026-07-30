@@ -10,6 +10,14 @@ const WORKER_PROTOCOL_VERSION = 2
 const STARTUP_TIMEOUT_MS = 30_000
 const INFERENCE_TIMEOUT_MS = 30_000
 
+// When SKETCHCLIP_ENDPOINT is set (production on Vercel), scoring is proxied to
+// a remote inference service (Hugging Face Space). Otherwise we spawn the local
+// Python worker for development.
+const REMOTE_ENDPOINT = process.env.SKETCHCLIP_ENDPOINT
+const REMOTE_SECRET = process.env.SKETCHCLIP_SECRET
+// Cold starts on a free Space can take up to ~40s to load torch + weights.
+const REMOTE_TIMEOUT_MS = 60_000
+
 type SketchClipResult = {
   score: number
   confidence: number
@@ -200,12 +208,42 @@ async function getWorker(): Promise<SketchClipWorker> {
   return await globalForSketchClip.drawmantleSketchClipWorker
 }
 
+async function remoteScore(
+  image: string,
+  candidates: string[],
+  target: string,
+): Promise<SketchClipResult> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
+  try {
+    const response = await fetch(`${REMOTE_ENDPOINT!.replace(/\/$/, '')}/score`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(REMOTE_SECRET ? { 'x-score-secret': REMOTE_SECRET } : {}),
+      },
+      body: JSON.stringify({ image, candidates, target }),
+      signal: controller.signal,
+    })
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '')
+      throw new Error(`SketchCLIP endpoint ${response.status}: ${detail.slice(0, 200)}`)
+    }
+    return (await response.json()) as SketchClipResult
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 /**
  * ECCV 2024 SketchCLIP의 이미지 조건부 text/vision prompt와 abstraction
  * codebook을 사용해 해당 회차 정답과 전체 후보군의 유사도를 계산한다.
  */
 export async function visionScore(dataUrl: string, round: number): Promise<SketchClipResult> {
   const { candidates, target } = visionLabelsForRound(round)
+  if (REMOTE_ENDPOINT) {
+    return remoteScore(dataUrl, candidates, target)
+  }
   const worker = await getWorker()
   const result = await worker.request(dataUrl, candidates, target)
   return {
