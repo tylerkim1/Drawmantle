@@ -4,10 +4,11 @@ Drawmantle has two parts with very different needs:
 
 - **Next.js app** (UI + the light `/api/guess` route) → deploys anywhere. We use
   **Vercel Hobby (free)**.
-- **SketchCLIP scoring** (`/api/score`) → runs a PyTorch + CLIP model in a
-  long-lived Python process with a few GB of RAM. Serverless free tiers can't do
-  this, so it lives on a **Hugging Face Gradio Space (free CPU: 2 vCPU / 16 GB)**.
-  (HF's Docker SDK is paid, so we use the free Gradio SDK.)
+- **SketchCLIP scoring** (`/api/score`) → runs a PyTorch + CLIP model.
+  Serverless free tiers can't do this, so it lives on a **Hugging Face ZeroGPU
+  Space** (HF's only free Space hardware; the Docker SDK and CPU/GPU hardware are
+  paid). The model loads on CPU and moves onto a borrowed GPU slice per request
+  via `@spaces.GPU`.
 
 At runtime the Vercel `/api/score` route calls the Space's REST API (see
 [`lib/vision-score.ts`](lib/vision-score.ts)). Locally, with no `SKETCHCLIP_ENDPOINT`
@@ -30,7 +31,7 @@ The Space is the self-contained [`space/`](space/) folder: a Gradio app
 
 1. Create a Space at <https://huggingface.co/new-space>:
    - **SDK:** **Gradio** → **Blank** template
-   - **Hardware:** **CPU Basic** (free) — *not* ZeroGPU
+   - **Hardware:** **ZeroGPU** (the free option)
    - **Public**
 2. **Settings → Variables and secrets → New secret**:
    - `SCORE_SHARED_SECRET` = a long random string (e.g. `openssl rand -hex 24`).
@@ -77,6 +78,10 @@ in **Vercel → Settings → Domains**.
 - **Cold starts:** a free Space sleeps after ~48 h idle and re-downloads weights
   on wake (~1–2 min). With ~1,000/day it won't sleep; the client "scoring…"
   state absorbs the rare cold start.
+- **ZeroGPU quota:** free ZeroGPU has a daily GPU-seconds limit. Each score is a
+  short GPU call, so ~1,000/day should fit, but if you hit the cap, upgrading the
+  Space owner to HF PRO raises it — or switch the Space to paid CPU hardware
+  (the `@spaces.GPU` decorator degrades gracefully to CPU there).
 - **Secret:** scoring is server-to-server (Vercel → Space), so the secret never
   reaches the browser.
 - **If you outgrow free:** the same `space/` code runs on HF paid CPU/GPU with no

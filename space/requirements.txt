@@ -1,6 +1,6 @@
-# CPU-only torch keeps the free Space light (no ~2GB CUDA payload).
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.2.2+cpu
+# ZeroGPU: use the standard CUDA torch build and the `spaces` runtime.
+spaces
+torch==2.2.2
 numpy==1.26.4
 pillow==10.4.0
 ftfy==6.2.3

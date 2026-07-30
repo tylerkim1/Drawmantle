@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Gradio Space (free CPU) exposing SketchCLIP scoring as an HTTP API.
+"""ZeroGPU Gradio Space exposing SketchCLIP scoring as an HTTP API.
 
-HF Spaces gate the Docker SDK behind a paid plan, so we host on the free Gradio
-SDK instead. The heavy model logic is reused verbatim from ``sketchclip_worker``
-(a copy of scripts/sketchclip_worker.py). We register one API endpoint,
-``score``, which the deployed Next.js ``/api/score`` route calls via Gradio's
-REST API (POST /gradio_api/call/score).
+HF's only free Space hardware is ZeroGPU, which lends a GPU slice for the
+duration of a ``@spaces.GPU`` call. The model is loaded on CPU at startup and
+moved onto the GPU per request. The heavy model logic is reused verbatim from
+``sketchclip_worker`` (a copy of scripts/sketchclip_worker.py).
 
-Weights are downloaded on first boot by ``provision_models`` — the free CPU
-Space has ephemeral storage, so this re-runs on restart. With steady traffic the
-Space stays warm and only cold starts pay the download + model-load cost.
+We register one API endpoint, ``score``, which the deployed Next.js
+``/api/score`` route calls via Gradio's REST API (POST /gradio_api/call/score).
+
+Weights are downloaded on first boot by ``provision_models`` — ZeroGPU storage
+is ephemeral, so this re-runs on restart.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import threading
 from pathlib import Path
 
 # The worker resolves its model directory from this env var at import time, so
@@ -27,13 +29,27 @@ import provision_models
 
 provision_models.main()
 
+import spaces
 import gradio as gr
 
 from sketchclip_worker import Inference
 
 SHARED_SECRET = os.environ.get("SCORE_SHARED_SECRET")
 
+# Loaded on CPU (no CUDA in the main process — required for ZeroGPU forking).
 inference = Inference()
+_gpu_lock = threading.Lock()
+
+
+@spaces.GPU(duration=30)
+def _score_on_gpu(image: str, candidates: list, target: str) -> dict:
+    with _gpu_lock:
+        inference.model.to("cuda")
+        try:
+            return inference.score(image, candidates, target)
+        finally:
+            # Release GPU memory before the slice is reclaimed.
+            inference.model.to("cpu")
 
 
 def score(image: str, candidates_json: str, target: str, secret: str = "") -> dict:
@@ -44,7 +60,7 @@ def score(image: str, candidates_json: str, target: str, secret: str = "") -> di
         candidates = json.loads(candidates_json)
         if not isinstance(candidates, list):
             raise ValueError("candidates must be a JSON array")
-        return inference.score(image, candidates, target)
+        return _score_on_gpu(image, candidates, target)
     except Exception as error:  # noqa: BLE001 - return the message to the caller
         return {"error": str(error)}
 

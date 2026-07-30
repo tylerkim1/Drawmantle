@@ -470,8 +470,12 @@ class Inference:
         if any(not isinstance(label, str) or not label.strip() for label in candidates):
             raise ValueError("candidate labels must be non-empty strings")
 
-        image = preprocess(decode_image(image_data))
-        logits, similarities, abstraction = self.model(image, self.tokens_for(candidates))
+        # Place inputs on whatever device the model currently lives on (CPU for
+        # local dev, CUDA when moved onto a ZeroGPU slice for a request).
+        device = next(self.model.parameters()).device
+        image = preprocess(decode_image(image_data)).to(device)
+        tokens = self.tokens_for(candidates).to(device)
+        logits, similarities, abstraction = self.model(image, tokens)
         probabilities = logits.softmax(dim=-1)
         target_index = candidates.index(target)
         target_probability = float(probabilities[target_index])
