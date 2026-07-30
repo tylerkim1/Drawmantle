@@ -5,11 +5,12 @@
 
 ```bash
 npm install
+npm run setup:model # Python 환경 + 약 315MB SketchCLIP 모델 준비
 npm run dev        # http://localhost:3000
 ```
 
-**스택** — Next.js 14 (App Router) · React 18 · TypeScript · Tailwind CSS 3.4
-Node 18.17 에서 동작하도록 맞췄다. (Next 15 / Tailwind 4 는 Node 20+ 필요)
+**스택** — Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 3.4 · SketchCLIP ViT-B/16
+Node 20.9 이상과 Python 3.9 이상에서 동작한다.
 
 ---
 
@@ -58,25 +59,39 @@ Node 18.17 에서 동작하도록 맞췄다. (Next 15 / Tailwind 4 는 Node 20+ 
 내부 좌표계는 항상 760×760 고정이라 표시 영역도 정사각으로 잡는다(선 왜곡 방지).
 획 배열은 부모가 ref 로 소유하므로 피드백·단어 입력 화면을 오가도 그림이 유지된다.
 
-## 목업 API
+## 유사도 API
 
 ### `POST /api/score`
 
 ```jsonc
-// 요청 — 이미지 대신 그림 특징 요약만 보낸다
+// 요청 — image는 흰 배경/검은 선으로 정규화한 224px PNG data URL
 { "round": 142, "attempt": 3,
   "features": { "strokes": 7, "points": 340, "ink": 2400,
-                "coverage": 0.45, "aspect": 1.0, "cx": 0.5, "cy": 0.5 } }
+                "coverage": 0.45, "aspect": 1.0, "cx": 0.5, "cy": 0.5 },
+  "image": "data:image/png;base64,..." }
 
 // 응답
-{ "score": 72, "rank": 8, "total": 214 }
+{ "score": 92, "confidence": 0.81, "similarity": 0.29,
+  "relativeLogit": 4.3, "modelRank": 1, "candidateCount": 20,
+  "abstraction": [0.01, 0.13, 0.86], "rank": 4, "total": 214 }
 ```
 
-실제 모델 대신 **그림 특징의 해시 + 구도 휴리스틱**으로 점수를 만든다
-([app/api/score/route.ts](app/api/score/route.ts)). 같은 그림이면 항상 같은 점수가 나온다.
-빈 캔버스는 `422`. 로딩 화면이 실제로 보이도록 0.7~1.5초 지연을 넣어 뒀다.
+서버는 ECCV 2024의 [`Hmrishav/SketchCLIP`](https://huggingface.co/Hmrishav/SketchCLIP)을
+사용한다. CLIP ViT-B/16에 QuickDraw · TU-Berlin · edge-map으로 학습한 deep visual/text
+prompt, 이미지 조건부 meta prompt, 손그림 추상도 codebook이 들어간 open-vocabulary 모델이다.
+따라서 `lib/rounds.ts`에 영어 라벨을 추가하면 고정된 QuickDraw 345개 밖의 단어도 비교할 수 있다.
 
-실측 분포는 대략 40~80, 평균 60 근처 — 세 온도 밴드가 모두 나온다.
+Next.js는 [lib/vision-score.ts](lib/vision-score.ts)에서 persistent Python worker를 최초 요청 때
+한 번 띄우고 계속 재사용한다. worker 구현은 [scripts/sketchclip_worker.py](scripts/sketchclip_worker.py)에
+있다. 그림의 빈 여백을 자동으로 잘라 중앙 정렬한 뒤 전체 정답 후보와 코사인 유사도를 계산한다.
+`confidence`는 후보군 softmax 확률, `similarity`는 원본 코사인 유사도,
+`relativeLogit`은 정답과 평균 오답의 logit 차이다. 화면 점수는 단어 수가 늘어도 기준이
+흔들리지 않도록 `relativeLogit`을 1~99로 변환한다.
+
+`npm run setup:model`은 격리된 `.venv-sketchclip`을 만들고 모델을 `.models`에 받는다.
+공식 CLIP ViT-B/16은 새 단어용 token embedding을 추출할 때만 임시로 사용하고 삭제하므로,
+설정 완료 후 남는 모델 파일은 약 315MB다. 모델과 가상환경은 Git에 포함되지 않는다.
+빈 캔버스는 `422`, 모델 설정 누락이나 잘못된 이미지는 `503`이다.
 
 ### `POST /api/guess`
 
@@ -87,15 +102,15 @@ Node 18.17 에서 동작하도록 맞췄다. (Next 15 / Tailwind 4 는 Node 20+ 
 
 띄어쓰기는 무시한다. **오답 응답에 정답을 절대 싣지 않는다** — "결이 비슷한지" 여부만 준다.
 
-### 진짜 모델을 붙일 때
+### 모델·데이터를 확장할 때
 
-- 유사도 → [app/api/score/route.ts](app/api/score/route.ts) 의 `scoreFrom()` 만 교체.
-  캔버스가 특징 대신 이미지를 보내야 하면 `DrawCanvas.thumbnail()` 이 이미 PNG dataURL 을 준다.
+- 유사도 모델·프롬프트·점수 보정 → [lib/vision-score.ts](lib/vision-score.ts)
+- 정답별 영어 vision label → [lib/rounds.ts](lib/rounds.ts)의 `ANSWERS`
 - 리더보드 → [lib/leaderboard.ts](lib/leaderboard.ts). 지금은 회차를 시드로 쓰는 결정론적 PRNG 로
   213명을 만들고 거기에 내 기록을 끼워 넣는다. `FIXED_TOP` 이 시안의 상위 구간
   (96/93/89/84/80/77/73…)을 고정해서 **68점 = 214명 중 8등**이 그대로 재현된다.
   상위 분포를 바꾸고 싶으면 이 배열만 손대면 된다.
-- 정답 단어 → [lib/rounds.ts](lib/rounds.ts) 의 `WORDS`. 2026-07-29 = #142(고양이) 기준으로
+- 정답 단어 → [lib/rounds.ts](lib/rounds.ts) 의 `ANSWERS`. 2026-07-29 = #142(고양이) 기준으로
   하루에 한 회차씩 뒤로 간다.
 
 ## 상태 저장
@@ -111,7 +126,7 @@ npm run typecheck
 npm run build
 
 npm run dev                                  # 다른 터미널
-npm run smoke                                # 목업 API 응답 확인
+npm run smoke                                # 정답 판정 API 응답 확인
 BASE=http://localhost:3000 npm run verify    # 설치된 Chrome 으로 전체 플레이 흐름
 SHOTS=1 npm run verify                       # .verify/ 에 스크린샷까지
 ```

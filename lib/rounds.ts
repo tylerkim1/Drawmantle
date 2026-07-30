@@ -5,29 +5,32 @@
 
 export const ANCHOR = { date: '2026-07-29', round: 142 } as const
 
-/** 정답 목록 — index 0 이 앵커 회차(#142), 뒤로 갈수록 과거 회차. */
-const WORDS = [
-  '고양이',
-  '강아지',
-  '집',
-  '사과',
-  '자전거',
-  '우산',
-  '나무',
-  '기차',
-  '물고기',
-  '안경',
-  '의자',
-  '달',
-  '주전자',
-  '신발',
-  '열쇠',
-  '풍선',
-  '버섯',
-  '선인장',
-  '등대',
-  '연필',
-]
+/**
+ * 정답 목록 — index 0 이 앵커 회차(#142), 뒤로 갈수록 과거 회차.
+ * SketchCLIP의 open-vocabulary 텍스트 인코더에 넣을 영어 라벨도 함께 둔다.
+ */
+const ANSWERS = [
+  { word: '고양이', visionLabel: 'cat' },
+  { word: '강아지', visionLabel: 'dog' },
+  { word: '집', visionLabel: 'house' },
+  { word: '사과', visionLabel: 'apple' },
+  { word: '자전거', visionLabel: 'bicycle' },
+  { word: '우산', visionLabel: 'umbrella' },
+  { word: '나무', visionLabel: 'tree' },
+  { word: '기차', visionLabel: 'train' },
+  { word: '물고기', visionLabel: 'fish' },
+  { word: '안경', visionLabel: 'eyeglasses' },
+  { word: '의자', visionLabel: 'chair' },
+  { word: '달', visionLabel: 'moon' },
+  { word: '주전자', visionLabel: 'kettle' },
+  { word: '신발', visionLabel: 'shoe' },
+  { word: '열쇠', visionLabel: 'key' },
+  { word: '풍선', visionLabel: 'balloon' },
+  { word: '버섯', visionLabel: 'mushroom' },
+  { word: '선인장', visionLabel: 'cactus' },
+  { word: '등대', visionLabel: 'lighthouse' },
+  { word: '연필', visionLabel: 'pencil' },
+] as const
 
 /** 오답이지만 "결이 비슷한" 단어 — 오답 화면 문구 분기에만 쓰인다. */
 const NEAR: Record<string, string[]> = {
@@ -66,8 +69,18 @@ export function dateForRound(round: number): Date {
 /** 회차 → 정답 단어. 서버/클라이언트 공통. */
 export function answerForRound(round: number): string {
   const back = ANCHOR.round - round // 0 = 오늘, 1 = 어제 …
-  const i = ((back % WORDS.length) + WORDS.length) % WORDS.length
-  return WORDS[i]
+  const i = ((back % ANSWERS.length) + ANSWERS.length) % ANSWERS.length
+  return ANSWERS[i].word
+}
+
+/** 서버의 zero-shot 분류에 사용하는 전체 후보군과 해당 회차의 정답 라벨. */
+export function visionLabelsForRound(round: number): { candidates: string[]; target: string } {
+  const back = ANCHOR.round - round
+  const i = ((back % ANSWERS.length) + ANSWERS.length) % ANSWERS.length
+  return {
+    candidates: ANSWERS.map((answer) => answer.visionLabel),
+    target: ANSWERS[i].visionLabel,
+  }
 }
 
 export function nearWordsForRound(round: number): string[] {

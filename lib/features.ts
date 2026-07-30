@@ -1,4 +1,4 @@
-/** 캔버스에서 뽑아 /api/score 로 보내는 그림 특징. 이미지 대신 이 요약만 전송한다. */
+/** 캔버스에서 뽑는 그림 특징. 빈 캔버스 검증과 UI 상태에 사용한다. */
 
 export type DrawFeatures = {
   /** 획 수 (지우개 제외) */
@@ -20,10 +20,24 @@ export type ScoreRequest = {
   round: number
   attempt: number
   features: DrawFeatures
+  /** SketchCLIP 입력용, 흰 배경/검은 선으로 정규화한 PNG data URL. */
+  image: string
 }
 
 export type ScoreResponse = {
+  /** 후보 개수에 영향받지 않도록 평균 오답 대비 evidence를 보정한 1~99 점수. */
   score: number
+  /** 현재 후보군 안에서 정답에 부여한 SketchCLIP softmax 확률(0~1). */
+  confidence?: number
+  /** 정규화된 이미지/정답 텍스트 임베딩의 코사인 유사도. */
+  similarity?: number
+  /** 정답 logit과 평균 오답 logit의 차이. 후보가 늘어도 비교 가능한 원본 evidence. */
+  relativeLogit?: number
+  /** 모델 후보군 안에서 정답의 순위. */
+  modelRank?: number
+  candidateCount?: number
+  /** edge-map · 일반 스케치 · doodle 순의 추상도 확률. */
+  abstraction?: number[]
   rank: number
   total: number
 }

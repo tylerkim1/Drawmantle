@@ -35,6 +35,7 @@ export type DrawCanvasHandle = {
   isEmpty: () => boolean
   features: () => DrawFeatures
   thumbnail: (size?: number) => string
+  modelImage: (size?: number) => string
   redraw: () => void
 }
 
@@ -209,6 +210,37 @@ export const DrawCanvas = forwardRef<DrawCanvasHandle, Props>(function DrawCanva
         octx.fillStyle = readPaper(c)
         octx.fillRect(0, 0, size, size)
         octx.drawImage(c, 0, 0, size, size)
+        return out.toDataURL('image/png')
+      },
+      modelImage(size = 224) {
+        const out = document.createElement('canvas')
+        out.width = size
+        out.height = size
+        const octx = out.getContext('2d')
+        if (!octx) return ''
+
+        // 테마와 무관한 모델 입력을 만든다. 항상 흰 배경, 검은 펜, 흰 지우개다.
+        const scale = size / CANVAS_SIZE
+        octx.fillStyle = '#ffffff'
+        octx.fillRect(0, 0, size, size)
+        octx.lineCap = 'round'
+        octx.lineJoin = 'round'
+
+        for (const stroke of strokesRef.current) {
+          if (!stroke.pts.length) continue
+          octx.strokeStyle = stroke.erase ? '#ffffff' : '#000000'
+          octx.lineWidth = Math.max(1, stroke.w * scale)
+          octx.beginPath()
+          octx.moveTo(stroke.pts[0].x * scale, stroke.pts[0].y * scale)
+          for (let i = 1; i < stroke.pts.length; i++) {
+            octx.lineTo(stroke.pts[i].x * scale, stroke.pts[i].y * scale)
+          }
+          if (stroke.pts.length === 1) {
+            octx.lineTo((stroke.pts[0].x + 0.1) * scale, (stroke.pts[0].y + 0.1) * scale)
+          }
+          octx.stroke()
+        }
+
         return out.toDataURL('image/png')
       },
     }),

@@ -56,7 +56,9 @@ export function LoadingPanel({ round, attempt }: { round: number; attempt: numbe
 
         <div className="mt-9 font-exp text-[24px] font-extrabold">유사도 계산 중</div>
         <p className="pretty mt-[10px] max-w-[240px] text-[14px] leading-[1.5] text-muted">
-          AI가 당신의 걸작을 골똘히 들여다보는 중… <b className="text-ink">1~3초</b>
+          AI가 당신의 걸작을 골똘히 들여다보는 중…
+          <br />
+          <span className="text-[12px]">첫 실행은 모델 준비로 조금 더 걸릴 수 있어요.</span>
         </p>
 
         <div className="mt-7 h-2 w-[200px] overflow-hidden border border-line bg-field">

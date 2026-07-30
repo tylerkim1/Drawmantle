@@ -12,6 +12,29 @@ const BASE = process.env.BASE ?? 'http://localhost:3737'
 const SHOTS = process.env.SHOTS === '1'
 const OUT = '.verify'
 if (SHOTS) mkdirSync(OUT, { recursive: true })
+const ANCHOR_ROUND = 142
+const ANSWERS = [
+  '고양이',
+  '강아지',
+  '집',
+  '사과',
+  '자전거',
+  '우산',
+  '나무',
+  '기차',
+  '물고기',
+  '안경',
+  '의자',
+  '달',
+  '주전자',
+  '신발',
+  '열쇠',
+  '풍선',
+  '버섯',
+  '선인장',
+  '등대',
+  '연필',
+]
 
 const results = []
 const check = (name, ok, detail = '') => {
@@ -53,6 +76,10 @@ try {
   // 1) 랜딩
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
   const round = (await page.locator('text=/^#\\d+$/').first().innerText()).trim()
+  const roundNumber = Number(round.slice(1))
+  const answerIndex =
+    (((ANCHOR_ROUND - roundNumber) % ANSWERS.length) + ANSWERS.length) % ANSWERS.length
+  const currentAnswer = ANSWERS[answerIndex]
   check('랜딩 · 오늘 회차 표시', /^#\d+$/.test(round), round)
   check(
     '랜딩 · 디자인 토큰 적용',
@@ -170,11 +197,14 @@ try {
   await page.getByLabel('정답 단어 입력').fill('냉장고')
   await page.getByRole('button', { name: '맞히기', exact: true }).click()
   await page.waitForSelector('text=아쉬워요!', { timeout: 5000 })
-  check('오답 상태 · 정답 미노출', !(await page.content()).includes('오늘의 정답은 고양이'))
+  check(
+    '오답 상태 · 정답 미노출',
+    !(await page.content()).includes(`오늘의 정답은 ${currentAnswer}`),
+  )
   await shot(page, '08-wrong')
 
   // 11) 정답 → /result
-  await page.getByLabel('정답 단어 입력').fill('고양이')
+  await page.getByLabel('정답 단어 입력').fill(currentAnswer)
   await page.getByRole('button', { name: '다시 맞히기' }).click()
   await page.waitForURL('**/result', { timeout: 8000 })
   await page.waitForSelector('text=정답 공개', { timeout: 8000 })
@@ -193,7 +223,7 @@ try {
   await shareCard.scrollIntoViewIfNeeded()
   check('공유 카드 렌더', (await shareCard.count()) > 0)
   const cardText = await page.locator('text=DRAWMANTLE.GAME').locator('xpath=ancestor::div[1]').innerText()
-  check('공유 카드 · 정답 단어 미포함', !cardText.includes('고양이'))
+  check('공유 카드 · 정답 단어 미포함', !cardText.includes(currentAnswer))
   await shot(page, '12-share-card')
 
   // 12) 아카이브

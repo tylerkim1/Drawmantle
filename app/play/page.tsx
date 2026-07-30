@@ -61,6 +61,7 @@ export default function PlayPage() {
     }
 
     const features = api.features()
+    const image = api.modelImage()
     const shot = api.thumbnail(240)
     const prev = state.history.length ? state.history[state.history.length - 1].score : null
 
@@ -72,7 +73,7 @@ export default function PlayPage() {
       const res = await fetch('/api/score', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ round, attempt: state.attempts + 1, features }),
+        body: JSON.stringify({ round, attempt: state.attempts + 1, features, image }),
       })
       if (!res.ok) throw new Error(`score ${res.status}`)
       const data = (await res.json()) as ScoreResponse
