@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import type { ScoreRequest, ScoreResponse } from '@/lib/features'
-import { rankFor } from '@/lib/leaderboard'
+import { submitScore } from '@/lib/leaderboard-store'
 import { visionScore } from '@/lib/vision-score'
 
 export const dynamic = 'force-dynamic'
@@ -15,7 +15,7 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
     return NextResponse.json({ error: 'invalid json' }, { status: 400 })
   }
 
-  const { round, features, image } = body ?? {}
+  const { round, features, image, playerId, nick } = body ?? {}
   if (
     typeof round !== 'number' ||
     !features ||
@@ -30,7 +30,20 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
 
   try {
     const modelResult = await visionScore(image, round)
-    const { rank, total } = rankFor(round, modelResult.score)
+
+    // 점수는 서버가 이미지에서 직접 계산하므로 클라이언트가 위조할 수 없다.
+    const pid = typeof playerId === 'string' && playerId.trim() ? playerId.trim().slice(0, 64) : null
+    const safeNick =
+      typeof nick === 'string' && nick.trim() ? nick.trim().slice(0, 40) : '익명'
+
+    let rank = 1
+    let total = 1
+    if (pid) {
+      const ranked = await submitScore(round, pid, safeNick, modelResult.score)
+      rank = ranked.rank
+      total = ranked.total
+    }
+
     return NextResponse.json({ ...modelResult, rank, total })
   } catch (error) {
     console.error('vision scoring failed', error)

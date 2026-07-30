@@ -2,16 +2,18 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { GridTile, ListRow, PodiumRow } from '@/components/leaderboard'
 import { ShareCard } from '@/components/share-card'
 import { ThemeToggle } from '@/components/theme-provider'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
-import { fullLeaderboard } from '@/lib/leaderboard'
+import type { Entry } from '@/lib/leaderboard'
+import type { Leaderboard } from '@/lib/leaderboard-store'
 import { answerForRound, formatShortDate, dateForRound, todayRound } from '@/lib/rounds'
-import { useNickname, useRoundState } from '@/lib/store'
+import { sketchForScore } from '@/lib/sketches'
+import { getPlayerId, useNickname, useRoundState } from '@/lib/store'
 
 export default function ResultPage() {
   return (
@@ -32,11 +34,51 @@ function ResultInner() {
   const revealed = isPast || state.solved
 
   const nick = useNickname()
-  const me = state.best > 0 ? { score: state.best, nick, thumb: state.thumb } : null
-  const rows = useMemo(() => fullLeaderboard(round, me), [round, me?.score, me?.thumb, me?.nick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const myRank = rows.find((r) => r.me)?.rank ?? 0
-  const total = rows.length
+  // 공용 리더보드를 서버에서 가져온다. 내 최고점이 바뀌면 다시 불러온다.
+  const [lb, setLb] = useState<Leaderboard | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    const pid = getPlayerId()
+    fetch(`/api/leaderboard?round=${round}&playerId=${encodeURIComponent(pid)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<Leaderboard>) : null))
+      .then((d) => {
+        if (!cancelled) setLb(d ?? { total: 0, entries: [], me: null })
+      })
+      .catch(() => {
+        if (!cancelled) setLb({ total: 0, entries: [], me: null })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [round, state.best])
+
+  const rows: Entry[] = useMemo(() => {
+    if (!lb) return []
+    const list: Entry[] = lb.entries.map((e) => ({
+      rank: e.rank,
+      nick: e.me ? nick || e.nick : e.nick,
+      score: e.score,
+      d: sketchForScore(e.score),
+      me: e.me,
+      thumb: e.me ? state.thumb : undefined,
+    }))
+    // 내가 상위 목록 밖이면(참여자가 아주 많을 때) 내 줄을 따로 덧붙인다.
+    if (lb.me && !list.some((r) => r.me)) {
+      list.push({
+        rank: lb.me.rank,
+        nick: nick || lb.me.nick,
+        score: lb.me.score,
+        d: sketchForScore(lb.me.score),
+        me: true,
+        thumb: state.thumb,
+      })
+    }
+    return list
+  }, [lb, nick, state.thumb])
+
+  const myRank = rows.find((r) => r.me)?.rank ?? lb?.me?.rank ?? 0
+  const total = lb?.total ?? 0
   const top3 = rows.slice(0, 3)
 
   // 수백 개 대응 — 처음엔 일부만 그리고 "더 보기". 내 순위는 항상 포함시킨다.
@@ -144,6 +186,14 @@ function ResultInner() {
         </header>
 
         <div className="flex-1">
+          {rows.length === 0 ? (
+            <div className="px-6 py-16 text-center text-[14px] leading-[1.6] text-muted">
+              {lb === null
+                ? '리더보드 불러오는 중…'
+                : '아직 참여한 사람이 없어요. 첫 참여자가 되어보세요!'}
+            </div>
+          ) : (
+          <>
           {/* ══ 모바일 · 시상대 + 리스트 (6a) ═══════════════ */}
           <div className="lg:hidden">
             <SectionLabel className="px-5 pb-2 pt-[18px]">오늘의 TOP 3</SectionLabel>
@@ -184,6 +234,9 @@ function ResultInner() {
               내 그림은 빨간 테두리로 항상 강조돼요
             </p>
           </div>
+
+          </>
+          )}
 
           {/* ══ 공유 카드 (07) ══════════════════════════════ */}
           {played && (

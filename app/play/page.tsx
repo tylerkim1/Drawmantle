@@ -25,7 +25,7 @@ import { Btn, StatChip } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
 import { todayRound } from '@/lib/rounds'
-import { applyAttempt, useRoundState } from '@/lib/store'
+import { applyAttempt, getNickname, getPlayerId, useRoundState } from '@/lib/store'
 
 type Phase = 'draw' | 'submitting' | 'feedback' | 'guess'
 
@@ -73,7 +73,14 @@ export default function PlayPage() {
       const res = await fetch('/api/score', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ round, attempt: state.attempts + 1, features, image }),
+        body: JSON.stringify({
+          round,
+          attempt: state.attempts + 1,
+          features,
+          image,
+          playerId: getPlayerId(),
+          nick: getNickname(),
+        }),
       })
       if (!res.ok) throw new Error(`score ${res.status}`)
       const data = (await res.json()) as ScoreResponse

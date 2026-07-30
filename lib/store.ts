@@ -73,6 +73,24 @@ export function useNickname(): string {
   return nick
 }
 
+/**
+ * 브라우저별 고정 플레이어 ID. 공용 리더보드에서 같은 사람의 여러 시도를 하나로
+ * 묶어 최고 점수만 남기는 데 쓴다. (닉네임과 달리 화면에 보이지 않는다.)
+ */
+export function getPlayerId(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    let id = window.localStorage.getItem(`${NS}:pid`)
+    if (!id) {
+      id = crypto.randomUUID()
+      window.localStorage.setItem(`${NS}:pid`, id)
+    }
+    return id
+  } catch {
+    return ''
+  }
+}
+
 /** 아카이브용 — 저장된 회차 전부 */
 export function readAllRounds(): Record<number, RoundState> {
   const out: Record<number, RoundState> = {}

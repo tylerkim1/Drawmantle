@@ -22,6 +22,9 @@ export type ScoreRequest = {
   features: DrawFeatures
   /** SketchCLIP 입력용, 흰 배경/검은 선으로 정규화한 PNG data URL. */
   image: string
+  /** 공용 리더보드용 — 브라우저별 고정 ID와 표시 닉네임. */
+  playerId?: string
+  nick?: string
 }
 
 export type ScoreResponse = {
