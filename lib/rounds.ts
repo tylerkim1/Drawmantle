@@ -13,7 +13,8 @@ export const ANCHOR = { date: '2026-07-30', round: 1 } as const
  * SketchCLIP의 open-vocabulary 텍스트 인코더에 넣을 영어 라벨도 함께 둔다.
  */
 const ANSWERS = [
-  { word: '고양이', visionLabel: 'cat' },
+  { word: '수영', visionLabel: 'a person swimming' },
+  { word: '변기', visionLabel: 'toilet' },
   { word: '강아지', visionLabel: 'dog' },
   { word: '집', visionLabel: 'house' },
   { word: '사과', visionLabel: 'apple' },
