@@ -14,7 +14,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
-MODEL_DIR = Path(os.environ.get("DRAWMANTLE_MODEL_DIR", "/home/user/app/.models"))
+MODEL_DIR = Path(
+    os.environ.get("DRAWMANTLE_MODEL_DIR", Path(__file__).resolve().parent / ".models")
+)
 
 SKETCHCLIP_URL = "https://huggingface.co/Hmrishav/SketchCLIP/resolve/main/SketchCLIP.pth"
 SKETCHCLIP_SHA = "e9816fe280727b5f00b4d399647830bbf73f5064f6193e650f744fa183b00696"

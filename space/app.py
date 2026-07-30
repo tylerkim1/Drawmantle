@@ -1,51 +1,72 @@
 #!/usr/bin/env python3
-"""FastAPI wrapper around the SketchCLIP inference worker for Hugging Face Spaces.
+"""Gradio Space (free CPU) exposing SketchCLIP scoring as an HTTP API.
 
-The heavy model logic lives in ``sketchclip_worker.py`` (shared with the local
-Next.js dev worker). Here we load it once at startup and expose a single
-``POST /score`` endpoint that the deployed Next.js ``/api/score`` route proxies
-to. Server-to-server only, so no CORS is configured; a shared secret guards the
-public URL from casual abuse.
+HF Spaces gate the Docker SDK behind a paid plan, so we host on the free Gradio
+SDK instead. The heavy model logic is reused verbatim from ``sketchclip_worker``
+(a copy of scripts/sketchclip_worker.py). We register one API endpoint,
+``score``, which the deployed Next.js ``/api/score`` route calls via Gradio's
+REST API (POST /gradio_api/call/score).
+
+Weights are downloaded on first boot by ``provision_models`` — the free CPU
+Space has ephemeral storage, so this re-runs on restart. With steady traffic the
+Space stays warm and only cold starts pay the download + model-load cost.
 """
 
 from __future__ import annotations
 
+import json
 import os
-from typing import List, Optional
+from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException
-from pydantic import BaseModel
+# The worker resolves its model directory from this env var at import time, so
+# set it before importing either module.
+MODEL_DIR = Path(__file__).resolve().parent / ".models"
+os.environ.setdefault("DRAWMANTLE_MODEL_DIR", str(MODEL_DIR))
+
+import provision_models
+
+provision_models.main()
+
+import gradio as gr
 
 from sketchclip_worker import Inference
 
 SHARED_SECRET = os.environ.get("SCORE_SHARED_SECRET")
 
-app = FastAPI(title="Drawmantle SketchCLIP", version="1.0.0")
-
-# Load the checkpoint once when the Space boots. The first request after a cold
-# start still waits on this, but with steady traffic the process stays warm.
 inference = Inference()
 
 
-class ScoreRequest(BaseModel):
-    image: str
-    candidates: List[str]
-    target: str
-
-
-@app.get("/")
-def health() -> dict:
-    return {"status": "ok", "model": "Hmrishav/SketchCLIP"}
-
-
-@app.post("/score")
-def score(req: ScoreRequest, x_score_secret: Optional[str] = Header(default=None)) -> dict:
-    if SHARED_SECRET and x_score_secret != SHARED_SECRET:
-        raise HTTPException(status_code=401, detail="unauthorized")
+def score(image: str, candidates_json: str, target: str, secret: str = "") -> dict:
+    """Score a sketch. `candidates_json` is a JSON array of label strings."""
+    if SHARED_SECRET and secret != SHARED_SECRET:
+        return {"error": "unauthorized"}
     try:
-        return inference.score(req.image, req.candidates, req.target)
-    except ValueError as error:
-        # Client mistakes (empty canvas, bad image, bad candidates) map to 422.
-        raise HTTPException(status_code=422, detail=str(error))
-    except Exception as error:  # noqa: BLE001 - surface a clean 500 to the caller
-        raise HTTPException(status_code=500, detail=str(error))
+        candidates = json.loads(candidates_json)
+        if not isinstance(candidates, list):
+            raise ValueError("candidates must be a JSON array")
+        return inference.score(image, candidates, target)
+    except Exception as error:  # noqa: BLE001 - return the message to the caller
+        return {"error": str(error)}
+
+
+with gr.Blocks() as demo:
+    gr.Markdown(
+        "# Drawmantle SketchCLIP\n"
+        "Inference API for the Drawmantle game. "
+        "POST to `/gradio_api/call/score` with "
+        "`data: [image_data_url, candidates_json, target, secret]`."
+    )
+    image_in = gr.Textbox(label="image (PNG data URL)")
+    candidates_in = gr.Textbox(label="candidates (JSON array)")
+    target_in = gr.Textbox(label="target")
+    secret_in = gr.Textbox(label="secret")
+    result_out = gr.JSON(label="result")
+    gr.Button("Score").click(
+        score,
+        inputs=[image_in, candidates_in, target_in, secret_in],
+        outputs=result_out,
+        api_name="score",
+    )
+
+if __name__ == "__main__":
+    demo.launch(server_name="0.0.0.0", server_port=7860)

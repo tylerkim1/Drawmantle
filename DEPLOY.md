@@ -6,65 +6,79 @@ Drawmantle has two parts with very different needs:
   **Vercel Hobby (free)**.
 - **SketchCLIP scoring** (`/api/score`) → runs a PyTorch + CLIP model in a
   long-lived Python process with a few GB of RAM. Serverless free tiers can't do
-  this, so it lives on a **Hugging Face Space (free CPU: 2 vCPU / 16 GB RAM)**.
+  this, so it lives on a **Hugging Face Gradio Space (free CPU: 2 vCPU / 16 GB)**.
+  (HF's Docker SDK is paid, so we use the free Gradio SDK.)
 
-At runtime the Vercel `/api/score` route proxies to the Space over HTTP (see
+At runtime the Vercel `/api/score` route calls the Space's REST API (see
 [`lib/vision-score.ts`](lib/vision-score.ts)). Locally, with no `SKETCHCLIP_ENDPOINT`
 set, it falls back to spawning the local Python worker — so `npm run dev` still
 works after `npm run setup:model`.
 
 Capacity: ~1,000 visitors/day is a handful of CPU inferences per minute — well
 within the free tiers. With steady traffic the Space stays warm; only the first
-request after an idle period pays the ~20–40 s cold-start model load.
+request after an idle period pays the ~1–2 min download + model-load cost.
 
 ---
 
-## 1. Deploy the SketchCLIP Space (Hugging Face)
+## 1. Deploy the SketchCLIP Space (Hugging Face, free)
 
-The Space is built from the root [`Dockerfile`](Dockerfile), which reuses
-`scripts/sketchclip_worker.py` and serves it via [`space/app.py`](space/app.py).
-The model weights are downloaded and verified at build time by
-[`space/provision_models.py`](space/provision_models.py) and baked into the image.
+The Space is the self-contained [`space/`](space/) folder: a Gradio app
+([`space/app.py`](space/app.py)) that reuses the model worker
+([`space/sketchclip_worker.py`](space/sketchclip_worker.py), a copy of
+`scripts/sketchclip_worker.py`) and downloads the weights on boot
+([`space/provision_models.py`](space/provision_models.py)).
 
 1. Create a Space at <https://huggingface.co/new-space>:
-   - **SDK:** Docker → *Blank*
-   - **Hardware:** CPU basic (free)
-2. In **Settings → Variables and secrets**, add a secret:
-   - `SCORE_SHARED_SECRET` = a long random string (e.g. `openssl rand -hex 24`)
-3. Push this repo to the Space (the Space needs the root `Dockerfile`,
-   `scripts/`, and `space/`):
-   ```bash
-   git remote add space https://huggingface.co/spaces/<user>/<space-name>
-   git push space main
-   ```
-   The first build downloads torch + weights (a few minutes). When it finishes,
-   the Space serves at `https://<user>-<space-name>.hf.space`.
-4. Verify:
+   - **SDK:** **Gradio** → **Blank** template
+   - **Hardware:** **CPU Basic** (free) — *not* ZeroGPU
+   - **Public**
+2. **Settings → Variables and secrets → New secret**:
+   - `SCORE_SHARED_SECRET` = a long random string (e.g. `openssl rand -hex 24`).
+     Keep this value — you reuse it in step 2.
+3. Upload the five files from [`space/`](space/) into the Space's **Files** tab
+   (drag-and-drop in the web UI is easiest — all are small text files, no Git LFS
+   needed): `README.md`, `requirements.txt`, `app.py`, `provision_models.py`,
+   `sketchclip_worker.py`.
+   - Or via git:
+     ```bash
+     git clone https://huggingface.co/spaces/<user>/<space-name>
+     cp space/* <space-name>/ && cd <space-name>
+     git add -A && git commit -m "SketchCLIP inference" && git push
+     ```
+     (git push asks for your HF username + a write **Access Token** from
+     <https://huggingface.co/settings/tokens>.)
+4. The Space builds (installs torch, downloads weights — a few minutes). When it
+   shows **Running**, test:
    ```bash
    curl https://<user>-<space-name>.hf.space/
-   # -> {"status":"ok","model":"Hmrishav/SketchCLIP"}
    ```
+   The Gradio page loads. Note the base URL `https://<user>-<space-name>.hf.space`
+   for step 2.
 
-## 2. Deploy the app (Vercel)
+## 2. Deploy the app (Vercel, free)
 
-1. Import the GitHub repo at <https://vercel.com/new>. Vercel auto-detects
-   Next.js; the root `Dockerfile` is ignored.
-2. In **Project → Settings → Environment Variables**, add (see `.env.example`):
-   - `SKETCHCLIP_ENDPOINT` = `https://<user>-<space-name>.hf.space`
+1. Push your repo to GitHub, then import it at <https://vercel.com/new>. Vercel
+   auto-detects Next.js.
+2. **Project → Settings → Environment Variables** (see `.env.example`):
+   - `SKETCHCLIP_ENDPOINT` = `https://<user>-<space-name>.hf.space` (no trailing slash)
    - `SKETCHCLIP_SECRET` = the same value as the Space's `SCORE_SHARED_SECRET`
-3. Deploy. The `/api/score` route now proxies scoring to the Space.
+3. Deploy. `/api/score` now calls the Space.
 
-## 3. (Optional) Custom domain
+## 3. Site address
 
-Add a domain in Vercel → Settings → Domains. Free `*.vercel.app` works too.
+Vercel gives you a free URL automatically: `https://<project>.vercel.app`. That
+*is* your live site — no extra setup. For a custom domain (paid to buy), add it
+in **Vercel → Settings → Domains**.
 
 ---
 
 ## Notes & limits
 
-- **Cold starts:** a free Space sleeps after ~48 h idle. With ~1,000/day it won't
-  sleep; the client-side "scoring…" state absorbs the occasional cold start.
+- **Cold starts:** a free Space sleeps after ~48 h idle and re-downloads weights
+  on wake (~1–2 min). With ~1,000/day it won't sleep; the client "scoring…"
+  state absorbs the rare cold start.
 - **Secret:** scoring is server-to-server (Vercel → Space), so the secret never
-  reaches the browser. Keep `SCORE_SHARED_SECRET` and `SKETCHCLIP_SECRET` equal.
-- **If you outgrow free:** the same image runs on HF paid CPU/GPU, Fly.io, or
-  Cloud Run with no code change — just point `SKETCHCLIP_ENDPOINT` elsewhere.
+  reaches the browser.
+- **If you outgrow free:** the same `space/` code runs on HF paid CPU/GPU with no
+  change; or containerize the worker for Fly.io / Cloud Run and just repoint
+  `SKETCHCLIP_ENDPOINT`.

@@ -208,28 +208,62 @@ async function getWorker(): Promise<SketchClipWorker> {
   return await globalForSketchClip.drawmantleSketchClipWorker
 }
 
+/** Pull the payload out of a Gradio `POST /call` SSE response body. */
+function parseGradioComplete(text: string): unknown {
+  const lines = text.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === 'event: complete') {
+      const dataLine = lines[i + 1] ?? ''
+      const json = dataLine.startsWith('data:') ? dataLine.slice(5).trim() : ''
+      const parsed = JSON.parse(json)
+      // Gradio returns the tuple of outputs; our single output is at [0].
+      return Array.isArray(parsed) ? parsed[0] : parsed
+    }
+  }
+  throw new Error('SketchCLIP stream had no complete event')
+}
+
+/**
+ * Call the SketchCLIP scorer hosted on a Hugging Face Gradio Space via its REST
+ * API: POST the inputs to get an event id, then read the SSE result stream.
+ */
 async function remoteScore(
   image: string,
   candidates: string[],
   target: string,
 ): Promise<SketchClipResult> {
+  const base = REMOTE_ENDPOINT!.replace(/\/$/, '')
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
   try {
-    const response = await fetch(`${REMOTE_ENDPOINT!.replace(/\/$/, '')}/score`, {
+    const started = await fetch(`${base}/gradio_api/call/score`, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(REMOTE_SECRET ? { 'x-score-secret': REMOTE_SECRET } : {}),
-      },
-      body: JSON.stringify({ image, candidates, target }),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        data: [image, JSON.stringify(candidates), target, REMOTE_SECRET ?? ''],
+      }),
       signal: controller.signal,
     })
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '')
-      throw new Error(`SketchCLIP endpoint ${response.status}: ${detail.slice(0, 200)}`)
+    if (!started.ok) {
+      const detail = await started.text().catch(() => '')
+      throw new Error(`SketchCLIP call ${started.status}: ${detail.slice(0, 200)}`)
     }
-    return (await response.json()) as SketchClipResult
+    const { event_id: eventId } = (await started.json()) as { event_id?: string }
+    if (!eventId) throw new Error('SketchCLIP call returned no event_id')
+
+    const stream = await fetch(`${base}/gradio_api/call/score/${eventId}`, {
+      signal: controller.signal,
+    })
+    if (!stream.ok) throw new Error(`SketchCLIP stream ${stream.status}`)
+
+    const payload = parseGradioComplete(await stream.text())
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('SketchCLIP returned an unexpected payload')
+    }
+    if ('error' in payload) {
+      throw new Error(`SketchCLIP error: ${(payload as { error: string }).error}`)
+    }
+    return payload as SketchClipResult
   } finally {
     clearTimeout(timeout)
   }
