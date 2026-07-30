@@ -1,7 +1,8 @@
-# ZeroGPU: use the standard CUDA torch build and the `spaces` runtime.
+# ZeroGPU only supports recent torch builds; numpy left unpinned so pip picks a
+# version compatible with the chosen torch.
 spaces
-torch==2.2.2
-numpy==1.26.4
+torch==2.8.0
+numpy
 pillow==10.4.0
 ftfy==6.2.3
 regex==2024.11.6
