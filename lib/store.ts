@@ -50,25 +50,36 @@ export function writeRound(state: RoundState) {
 }
 
 /**
- * 리더보드에 표시할 내 닉네임. 첫 플레이 때 한 번 정해두고 계속 쓴다.
- * (서버에서는 '나' — 마운트 후 useNickname 이 실제 값으로 바꾼다.)
+ * 리더보드에 표시할 내 닉네임. 한 번 정하면 바꿀 수 없고 계속 쓴다.
+ * 아직 안 정했으면 '' 를 돌려준다(닉네임 게이트가 입력을 받는다).
  */
 export function getNickname(): string {
-  if (typeof window === 'undefined') return '나'
+  if (typeof window === 'undefined') return ''
   try {
-    const saved = window.localStorage.getItem(`${NS}:nick`)
-    if (saved) return saved
-    const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-    const nick = `${pick(NICK_ADJ)} ${pick(NICK_ANI)}${Math.floor(Math.random() * 300) + 1}`
-    window.localStorage.setItem(`${NS}:nick`, nick)
-    return nick
+    return window.localStorage.getItem(`${NS}:nick`) ?? ''
   } catch {
-    return '나'
+    return ''
   }
 }
 
+/** 닉네임 확정 저장(최초 1회). 이후 변경하지 않는다. */
+export function setNickname(nick: string) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(`${NS}:nick`, nick)
+  } catch {
+    /* 저장 실패해도 진행은 계속 */
+  }
+}
+
+/** 입력창의 "랜덤 추천" 버튼용 — 예전 자동 닉네임과 같은 형식. */
+export function suggestNickname(): string {
+  const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+  return `${pick(NICK_ADJ)} ${pick(NICK_ANI)}${Math.floor(Math.random() * 300) + 1}`
+}
+
 export function useNickname(): string {
-  const [nick, setNick] = useState('나')
+  const [nick, setNick] = useState('')
   useEffect(() => setNick(getNickname()), [])
   return nick
 }

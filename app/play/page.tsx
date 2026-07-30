@@ -20,6 +20,7 @@ import {
   GuessPanel,
   LoadingPanel,
 } from '@/components/play-panels'
+import { NicknameGate } from '@/components/nickname-gate'
 import { ThemeToggle, useTheme } from '@/components/theme-provider'
 import { Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
@@ -29,7 +30,7 @@ import { applyAttempt, getNickname, getPlayerId, useRoundState } from '@/lib/sto
 
 type Phase = 'draw' | 'submitting' | 'feedback' | 'guess'
 
-export default function PlayPage() {
+function PlayInner() {
   const router = useRouter()
   const { theme } = useTheme()
   const [round] = useState(() => todayRound())
@@ -316,5 +317,13 @@ export default function PlayPage() {
 
       {showEmpty && <EmptyCanvasDialog onClose={() => setShowEmpty(false)} />}
     </div>
+  )
+}
+
+export default function PlayPage() {
+  return (
+    <NicknameGate>
+      <PlayInner />
+    </NicknameGate>
   )
 }

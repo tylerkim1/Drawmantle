@@ -23,6 +23,27 @@ export type Leaderboard = { total: number; entries: LbEntry[]; me: LbMe | null }
 
 export const isConfigured = redis !== null
 
+/** 대소문자·공백 차이는 같은 이름으로 본다. */
+function normalizeNick(nick: string): string {
+  return nick.replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+/**
+ * 닉네임을 전역으로 예약한다. HSETNX 로 원자적으로 선점하므로 중복이 불가능하다.
+ * 이미 자신이 가진 이름이면 성공으로 본다(재접속 대비). Redis 미설정 시엔 통과.
+ */
+export async function claimNickname(
+  playerId: string,
+  nick: string,
+): Promise<{ ok: boolean; reason?: 'taken' }> {
+  if (!redis) return { ok: true }
+  const norm = normalizeNick(nick)
+  const claimed = await redis.hsetnx('nick:owner', norm, playerId)
+  if (claimed) return { ok: true }
+  const owner = await redis.hget('nick:owner', norm)
+  return String(owner) === playerId ? { ok: true } : { ok: false, reason: 'taken' }
+}
+
 /** 제출 1회 반영 — 기존 최고보다 높을 때만 갱신하고 순위/총원을 돌려준다. */
 export async function submitScore(
   round: number,
