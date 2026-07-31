@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { NICK_ADJ, NICK_ANI } from './leaderboard'
 
-export type Attempt = { score: number; rank: number; total: number; at: number }
+export type Attempt = { score: number; rank: number; total: number; at: number; thumb?: string }
 
 export type RoundState = {
   round: number
@@ -169,7 +169,8 @@ export function applyAttempt(
     best: isBest ? result.score : prev.best,
     bestRank: isBest ? result.rank : prev.bestRank,
     total: result.total,
-    history: [...prev.history, { ...result, at: Date.now() }],
+    // 시도마다 그림을 남겨 "이번 회차 내 그림들"을 볼 수 있게 한다.
+    history: [...prev.history, { ...result, at: Date.now(), thumb }],
     thumb: isBest && thumb ? thumb : prev.thumb,
   }
 }

@@ -222,6 +222,33 @@ function ResultInner() {
           </>
           )}
 
+          {/* ══ 이번 회차 내 그림들 ══════════════════════════ */}
+          {played && state.history.length > 0 && (
+            <div className="border-t border-line px-5 py-7 lg:px-8">
+              <SectionLabel className="mb-3">이번 회차 내 그림 · {state.history.length}번 시도</SectionLabel>
+              <div className="flex flex-wrap gap-3">
+                {state.history.map((h, i) => (
+                  <div key={i} className="w-[72px]">
+                    <div className="relative aspect-square border border-line bg-paper">
+                      {h.thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={h.thumb} alt={`${i + 1}번째 시도`} className="h-full w-full object-contain" />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-[11px] text-muted">
+                          —
+                        </span>
+                      )}
+                      <span className="absolute left-0 top-0 bg-line px-[5px] py-px text-[10px] font-black text-card">
+                        {i + 1}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-center font-exp text-[15px] font-black">{h.score}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* ══ 공유 카드 (07) ══════════════════════════════ */}
           {played && (
             <div className="border-t border-line px-5 py-7 lg:px-8">
