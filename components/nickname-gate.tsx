@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Btn } from '@/components/ui'
+import { todayRound } from '@/lib/rounds'
 import { getNickname, getPlayerId, setNickname, suggestNickname } from '@/lib/store'
 
 /**
@@ -14,8 +15,18 @@ export function NicknameGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    setNick(getNickname() || null)
+    const existing = getNickname()
+    setNick(existing || null)
     setReady(true)
+    // 이미 이름이 있으면 오늘 회차에 조용히 재예약한다(등록부가 하루마다 초기화되므로
+    // 오늘도 그 이름을 계속 쓰도록). 실패해도 그냥 진행한다.
+    if (existing) {
+      fetch('/api/nickname', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ round: todayRound(), playerId: getPlayerId(), nick: existing }),
+      }).catch(() => {})
+    }
   }, [])
 
   if (!ready) return <div className="min-h-[100dvh] bg-board" />
@@ -45,7 +56,7 @@ function NicknameForm({ onDone }: { onDone: (nick: string) => void }) {
       const res = await fetch('/api/nickname', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ playerId: getPlayerId(), nick: name }),
+        body: JSON.stringify({ round: todayRound(), playerId: getPlayerId(), nick: name }),
       })
       const data = (await res.json().catch(() => null)) as
         | { ok: boolean; reason?: string }

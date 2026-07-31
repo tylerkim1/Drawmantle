@@ -6,14 +6,17 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export async function POST(req: Request): Promise<NextResponse<{ ok: boolean; reason?: string; error?: string }>> {
-  let body: { playerId?: unknown; nick?: unknown }
+  let body: { round?: unknown; playerId?: unknown; nick?: unknown }
   try {
     body = (await req.json()) as typeof body
   } catch {
     return NextResponse.json({ ok: false, error: 'invalid json' }, { status: 400 })
   }
 
-  const { playerId, nick } = body ?? {}
+  const { round, playerId, nick } = body ?? {}
+  if (typeof round !== 'number' || !Number.isFinite(round) || round <= 0) {
+    return NextResponse.json({ ok: false, error: 'round required' }, { status: 400 })
+  }
   if (typeof playerId !== 'string' || !playerId.trim()) {
     return NextResponse.json({ ok: false, error: 'playerId required' }, { status: 400 })
   }
@@ -23,7 +26,7 @@ export async function POST(req: Request): Promise<NextResponse<{ ok: boolean; re
   }
 
   try {
-    const result = await claimNickname(playerId.slice(0, 64), name)
+    const result = await claimNickname(round, playerId.slice(0, 64), name)
     return NextResponse.json(result)
   } catch (error) {
     console.error('nickname claim failed', error)

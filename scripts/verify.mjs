@@ -173,11 +173,10 @@ try {
 
   await page.waitForSelector('text=전체 순위', { timeout: 10000 })
   const score = Number((await page.locator('.font-exp.text-\\[60px\\]').first().innerText()).trim())
-  const bandLabel = await page.locator('text=/뜨겁다|미지근하다|차갑다/').first().innerText()
   check(
-    '4b 피드백 · 숫자 + 온도 라벨 동시 표기',
-    Number.isFinite(score) && score > 0 && score <= 100 && !!bandLabel,
-    `${score} ${bandLabel}`,
+    '4b 피드백 · 점수 표기',
+    Number.isFinite(score) && score > 0 && score <= 100,
+    `${score}`,
   )
   const gaugeMarkers = await page.locator('div.absolute.w-\\[4px\\]').count()
   check('4b 게이지 바 마커', gaugeMarkers >= 1)

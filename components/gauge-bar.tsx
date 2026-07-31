@@ -66,9 +66,9 @@ export function GaugeBar({
       </div>
 
       <div className="mt-[2px] flex justify-between text-[11px] font-bold text-muted">
-        <span>0 · 차갑다</span>
-        <span>미지근</span>
-        <span>뜨겁다 · 100</span>
+        <span>0</span>
+        <span>50</span>
+        <span>100</span>
       </div>
     </div>
   )

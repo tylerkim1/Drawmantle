@@ -29,18 +29,21 @@ function normalizeNick(nick: string): string {
 }
 
 /**
- * 닉네임을 전역으로 예약한다. HSETNX 로 원자적으로 선점하므로 중복이 불가능하다.
- * 이미 자신이 가진 이름이면 성공으로 본다(재접속 대비). Redis 미설정 시엔 통과.
+ * 닉네임을 해당 회차(=하루) 안에서 예약한다. 등록부가 회차별이라 하루가 지나면
+ * 같은 이름을 다시 쓸 수 있다. HSETNX 로 원자적으로 선점하므로 같은 날 중복은
+ * 불가능하고, 이미 자신이 가진 이름이면 성공으로 본다. Redis 미설정 시엔 통과.
  */
 export async function claimNickname(
+  round: number,
   playerId: string,
   nick: string,
 ): Promise<{ ok: boolean; reason?: 'taken' }> {
   if (!redis) return { ok: true }
+  const key = `nick:owner:${round}`
   const norm = normalizeNick(nick)
-  const claimed = await redis.hsetnx('nick:owner', norm, playerId)
+  const claimed = await redis.hsetnx(key, norm, playerId)
   if (claimed) return { ok: true }
-  const owner = await redis.hget('nick:owner', norm)
+  const owner = await redis.hget(key, norm)
   return String(owner) === playerId ? { ok: true } : { ok: false, reason: 'taken' }
 }
 

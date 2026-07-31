@@ -59,10 +59,9 @@ export function ThemeToggle({ compact = false, className }: { compact?: boolean;
         className,
       )}
     >
-      <span
-        aria-hidden
-        className={cx('h-3 w-3 bg-ink transition-[border-radius]', theme === 'dark' && 'rounded-full')}
-      />
+      <span aria-hidden className="text-[15px] leading-none">
+        {theme === 'dark' ? '🌙' : '☀️'}
+      </span>
       {!compact && label}
     </button>
   )

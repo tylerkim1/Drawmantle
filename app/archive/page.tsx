@@ -86,7 +86,7 @@ function ArchiveCard({
         href="/play"
         className="flex items-center gap-[14px] border border-dashed border-line px-4 py-[14px] text-ink no-underline opacity-60 hover:no-underline hover:opacity-100"
       >
-        <div className="flex h-[44px] w-[44px] flex-none items-center justify-center border border-line bg-field text-muted">
+        <div className="flex h-[56px] w-[56px] flex-none items-center justify-center border border-line bg-field text-muted">
           ?
         </div>
         <div className="flex-1">
@@ -102,7 +102,7 @@ function ArchiveCard({
 
   const inner = (
     <>
-      <div className="h-[44px] w-[44px] flex-none border border-line bg-paper">
+      <div className="h-[56px] w-[56px] flex-none border border-line bg-paper">
         {state?.thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={state.thumb} alt="내 그림" className="h-full w-full object-contain" />
