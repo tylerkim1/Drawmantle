@@ -23,10 +23,9 @@ function PanelHead({ round, right }: { round: number; right?: React.ReactNode })
 /* ── 03 · 제출 중 ──────────────────────────────────────────── */
 
 const TIPS = [
-  '💡 못 그려도 괜찮아요. 삐뚤빼뚤한 선이 의외로 점수를 잘 받기도 하거든요.',
-  '💡 캔버스를 큼직하게 쓰면 형태가 더 잘 읽혀요.',
+  '💡 못 그려도 괜찮습니다. 삐뚤빼뚤한 선이 의외로 점수를 잘 받기도 하거든요.',
+  '💡 캔버스를 큼직하게 쓰면 형태가 더 잘 읽힙니다.',
   '💡 디테일보다 실루엣. 알아볼 수 있는 윤곽이 먼저예요.',
-  '💡 한 번에 완성하지 않아도 돼요. 시도는 무제한이에요.',
 ]
 
 export function LoadingPanel({ round, attempt }: { round: number; attempt: number }) {
