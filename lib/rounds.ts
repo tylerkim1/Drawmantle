@@ -104,10 +104,12 @@ export function nearWordsForRound(round: number): string[] {
   return NEAR[answerForRound(round)] ?? []
 }
 
-/* ── 단어 힌트 (열람은 플레이어 선택) ─────────────────────────── */
+/* ── 단어 힌트 ─────────────────────────────────────────────────
+   카테고리는 처음부터 공개(탐색 범위를 잡아주는 기본 정보),
+   글자 수는 시도 3번 후 원하는 사람만 열어본다.
+   ──────────────────────────────────────────────────────────── */
 
-/** 힌트 해금에 필요한 시도 횟수 — 카테고리 / 글자 수 순. */
-export const HINT_UNLOCK_AT = [3, 6] as const
+export const LENGTH_HINT_AT = 3
 
 export function hintsForRound(round: number): { category: string; length: number } {
   const answer = ANSWERS[answerIndex(round)]

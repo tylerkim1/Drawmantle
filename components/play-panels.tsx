@@ -6,12 +6,7 @@ import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
-import {
-  HINT_UNLOCK_AT,
-  formatCountdown,
-  hintsForRound,
-  msUntilNextRound,
-} from '@/lib/rounds'
+import { LENGTH_HINT_AT, formatCountdown, hintsForRound, msUntilNextRound } from '@/lib/rounds'
 
 /* ── 패널 공통 껍데기 ───────────────────────────────────────────
    모바일에서는 화면 전체, 데스크톱에서는 오른쪽 레일 카드로 쓰인다.
@@ -192,9 +187,12 @@ export function FeedbackPanel({
   )
 }
 
-/* ── 단어 힌트 — 해금돼도 열람은 본인 선택 ─────────────────── */
+/* ── 단어 힌트 ────────────────────────────────────────────────
+   카테고리는 항상 공개. 글자 수는 3번 시도 후 원하는 사람만 열어본다.
+   저장 키 호환을 위해 글자 수 힌트는 예전 인덱스(1)를 그대로 쓴다.
+   ──────────────────────────────────────────────────────────── */
 
-const HINT_NAMES = ['카테고리', '글자 수'] as const
+const LENGTH_HINT_INDEX = 1
 
 export function HintList({
   round,
@@ -208,48 +206,41 @@ export function HintList({
   onOpen: (index: number) => void
 }) {
   const hints = hintsForRound(round)
-  const values = [hints.category, `${hints.length}글자`]
+  const lengthOpen = opened.includes(LENGTH_HINT_INDEX)
+  const lengthUnlocked = attempts >= LENGTH_HINT_AT
 
   return (
     <div className="mt-6 border-t border-line pt-4">
-      <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
-        힌트 — 원할 때만 열어보세요
-      </div>
+      <div className="text-[11px] font-extrabold tracking-[2px] text-muted">힌트</div>
       <div className="mt-2 flex flex-col gap-[6px]">
-        {HINT_UNLOCK_AT.map((need, i) => {
-          const isOpen = opened.includes(i)
-          const unlocked = attempts >= need
-          if (isOpen) {
-            return (
-              <div
-                key={i}
-                className="flex items-center justify-between border border-accent bg-hl px-3 py-[9px] text-[13px] font-bold"
-              >
-                <span className="text-muted">{HINT_NAMES[i]}</span>
-                <span className="text-[15px] font-extrabold">{values[i]}</span>
-              </div>
-            )
-          }
-          return (
-            <button
-              key={i}
-              type="button"
-              disabled={!unlocked}
-              onClick={() => onOpen(i)}
-              className={cx(
-                'flex items-center justify-between border border-line px-3 py-[9px] text-[13px] font-bold',
-                unlocked
-                  ? 'cursor-pointer bg-card text-ink active:translate-y-px'
-                  : 'cursor-not-allowed bg-field text-muted',
-              )}
-            >
-              <span>
-                {unlocked ? '🔓' : '🔒'} 힌트 {i + 1} · {HINT_NAMES[i]}
-              </span>
-              <span className="text-[11px]">{unlocked ? '열어보기' : `${need}번 시도 후`}</span>
-            </button>
-          )
-        })}
+        <div className="flex items-center justify-between border border-line bg-field px-3 py-[9px] text-[13px] font-bold">
+          <span className="text-muted">카테고리</span>
+          <span className="text-[15px] font-extrabold">{hints.category}</span>
+        </div>
+
+        {lengthOpen ? (
+          <div className="flex items-center justify-between border border-accent bg-hl px-3 py-[9px] text-[13px] font-bold">
+            <span className="text-muted">글자 수</span>
+            <span className="text-[15px] font-extrabold">{hints.length}글자</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={!lengthUnlocked}
+            onClick={() => onOpen(LENGTH_HINT_INDEX)}
+            className={cx(
+              'flex items-center justify-between border border-line px-3 py-[9px] text-[13px] font-bold',
+              lengthUnlocked
+                ? 'cursor-pointer bg-card text-ink active:translate-y-px'
+                : 'cursor-not-allowed bg-field text-muted',
+            )}
+          >
+            <span>{lengthUnlocked ? '🔓' : '🔒'} 글자 수 — 원할 때만</span>
+            <span className="text-[11px]">
+              {lengthUnlocked ? '열어보기' : `${LENGTH_HINT_AT}번 시도 후`}
+            </span>
+          </button>
+        )}
       </div>
     </div>
   )
@@ -406,6 +397,11 @@ export function DrawSidePanel({
   return (
     <div className="flex h-full flex-1 flex-col p-8">
       <SectionLabel>#{round} · 오늘의 그림</SectionLabel>
+
+      <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold">
+        <span className="text-muted">카테고리</span>
+        <span className="text-[15px] font-extrabold">{hintsForRound(round).category}</span>
+      </div>
 
       <div className="mt-auto">
         <div className="text-[13px] font-bold text-muted">내 최고 유사도</div>

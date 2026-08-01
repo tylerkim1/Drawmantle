@@ -25,7 +25,7 @@ import { useTheme } from '@/components/theme-provider'
 import { Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
-import { todayRound } from '@/lib/rounds'
+import { hintsForRound, todayRound } from '@/lib/rounds'
 import { applyAttempt, getNickname, getPlayerId, useRoundState } from '@/lib/store'
 
 type Phase = 'draw' | 'submitting' | 'feedback' | 'guess'
@@ -209,6 +209,12 @@ function PlayInner() {
                 </span>
               </div>
             </header>
+
+            {/* 카테고리는 기본 공개 — 모바일에선 헤더 아래 한 줄로 (데스크톱은 사이드 패널) */}
+            <div className="flex flex-none items-center justify-center gap-2 border-b border-line px-5 py-[7px] text-[12px] font-bold lg:hidden">
+              <span className="text-muted">오늘의 카테고리</span>
+              <b className="text-[13px]">{hintsForRound(round).category}</b>
+            </div>
 
             {/* 캔버스 — 내부 좌표계가 정사각이라 표시 영역도 정사각으로 고정 */}
             <div className="px-5 pb-2 pt-4 lg:flex lg:flex-1 lg:items-center lg:justify-center lg:p-0">
