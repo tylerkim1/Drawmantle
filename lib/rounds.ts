@@ -13,36 +13,36 @@ export const ANCHOR = { date: '2026-07-30', round: 1 } as const
  * SketchCLIP의 open-vocabulary 텍스트 인코더에 넣을 영어 라벨도 함께 둔다.
  */
 const ANSWERS = [
-  { word: '로켓', visionLabel: 'rocket' },
-  { word: '상어', visionLabel: 'shark' },
-  { word: '케이크', visionLabel: 'cake' },
-  { word: '가위', visionLabel: 'scissors' },
-  { word: '문어', visionLabel: 'octopus' },
-  { word: '헬리콥터', visionLabel: 'helicopter' },
-  { word: '촛불', visionLabel: 'candle' },
-  { word: '낙타', visionLabel: 'camel' },
-  { word: '성', visionLabel: 'castle' },
-  { word: '도끼', visionLabel: 'axe' },
-  { word: '하트', visionLabel: 'heart' },
-  { word: '별', visionLabel: 'star' },
-  { word: '종', visionLabel: 'bell' },
-  { word: '왕관', visionLabel: 'crown' },
-  { word: '텐트', visionLabel: 'tent' },
-  { word: '달팽이', visionLabel: 'snail' },
-  { word: '해바라기', visionLabel: 'sunflower' },
-  { word: '눈사람', visionLabel: 'snowman' },
-  { word: '바나나', visionLabel: 'banana' },
-  { word: '도넛', visionLabel: 'donut' },
-  { word: '머그컵', visionLabel: 'mug' },
-  { word: '비행기', visionLabel: 'airplane' },
-  { word: '거북이', visionLabel: 'turtle' },
-  { word: '유령', visionLabel: 'ghost' },
-  { word: '로봇', visionLabel: 'robot' },
-  { word: '피라미드', visionLabel: 'pyramid' },
-  { word: '풍차', visionLabel: 'windmill' },
-  { word: '사다리', visionLabel: 'ladder' },
-  { word: '망치', visionLabel: 'hammer' },
-  { word: '나비', visionLabel: 'butterfly' },
+  { word: '로켓', visionLabel: 'rocket', category: '탈것' },
+  { word: '상어', visionLabel: 'shark', category: '동물' },
+  { word: '케이크', visionLabel: 'cake', category: '음식' },
+  { word: '가위', visionLabel: 'scissors', category: '도구' },
+  { word: '문어', visionLabel: 'octopus', category: '동물' },
+  { word: '헬리콥터', visionLabel: 'helicopter', category: '탈것' },
+  { word: '촛불', visionLabel: 'candle', category: '물건' },
+  { word: '낙타', visionLabel: 'camel', category: '동물' },
+  { word: '성', visionLabel: 'castle', category: '건물' },
+  { word: '도끼', visionLabel: 'axe', category: '도구' },
+  { word: '하트', visionLabel: 'heart', category: '모양·기호' },
+  { word: '별', visionLabel: 'star', category: '자연' },
+  { word: '종', visionLabel: 'bell', category: '물건' },
+  { word: '왕관', visionLabel: 'crown', category: '물건' },
+  { word: '텐트', visionLabel: 'tent', category: '물건' },
+  { word: '달팽이', visionLabel: 'snail', category: '동물' },
+  { word: '해바라기', visionLabel: 'sunflower', category: '식물' },
+  { word: '눈사람', visionLabel: 'snowman', category: '캐릭터' },
+  { word: '바나나', visionLabel: 'banana', category: '음식' },
+  { word: '도넛', visionLabel: 'donut', category: '음식' },
+  { word: '머그컵', visionLabel: 'mug', category: '물건' },
+  { word: '비행기', visionLabel: 'airplane', category: '탈것' },
+  { word: '거북이', visionLabel: 'turtle', category: '동물' },
+  { word: '유령', visionLabel: 'ghost', category: '캐릭터' },
+  { word: '로봇', visionLabel: 'robot', category: '캐릭터' },
+  { word: '피라미드', visionLabel: 'pyramid', category: '건물' },
+  { word: '풍차', visionLabel: 'windmill', category: '건물' },
+  { word: '사다리', visionLabel: 'ladder', category: '도구' },
+  { word: '망치', visionLabel: 'hammer', category: '도구' },
+  { word: '나비', visionLabel: 'butterfly', category: '동물' },
 ] as const
 
 /** 오답이지만 "결이 비슷한" 단어 — 오답 화면 문구 분기에만 쓰인다. */
@@ -102,6 +102,35 @@ export function visionLabelsForRound(round: number): { candidates: string[]; tar
 
 export function nearWordsForRound(round: number): string[] {
   return NEAR[answerForRound(round)] ?? []
+}
+
+/* ── 단어 힌트 (열람은 플레이어 선택) ─────────────────────────── */
+
+const CHOSUNG = [
+  'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ',
+  'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+] as const
+
+function chosungOf(word: string): string {
+  return [...word]
+    .map((ch) => {
+      const code = ch.charCodeAt(0) - 0xac00
+      if (code < 0 || code > 11171) return ch
+      return CHOSUNG[Math.floor(code / 588)]
+    })
+    .join('')
+}
+
+/** 힌트 해금에 필요한 시도 횟수 — 카테고리 / 글자 수 / 초성 순. */
+export const HINT_UNLOCK_AT = [3, 6, 10] as const
+
+export function hintsForRound(round: number): { category: string; length: number; chosung: string } {
+  const answer = ANSWERS[answerIndex(round)]
+  return {
+    category: answer.category,
+    length: [...answer.word].length,
+    chosung: chosungOf(answer.word),
+  }
 }
 
 /** "7 · 29 (화)" */

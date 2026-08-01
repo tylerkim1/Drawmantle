@@ -44,7 +44,13 @@ function PlayInner() {
   const [strokeCount, setStrokeCount] = useState(0)
 
   const [phase, setPhase] = useState<Phase>('draw')
-  const [result, setResult] = useState<{ score: number; prev: number | null; rank: number; total: number } | null>(null)
+  const [result, setResult] = useState<{
+    score: number
+    prev: number | null
+    rank: number
+    total: number
+    modelRank?: number
+  } | null>(null)
   const [thumb, setThumb] = useState<string | undefined>()
   const [showEmpty, setShowEmpty] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -97,6 +103,14 @@ function PlayInner() {
       setPhase('draw')
     }
   }, [round, state.attempts, state.history, update])
+
+  /* ── 단어 힌트 열람 — 연 것은 회차 동안 계속 보인다 ─────── */
+  const openHint = useCallback(
+    (index: number) => {
+      update((p) => ({ ...p, hintsOpened: [...new Set([...(p.hintsOpened ?? []), index])] }))
+    },
+    [update],
+  )
 
   /* ── 단어 맞히기 → 목업 정답 판정 API ───────────────────── */
   const submitGuess = useCallback(async () => {
@@ -288,6 +302,7 @@ function PlayInner() {
               prev={result.prev}
               rank={result.rank}
               total={result.total}
+              modelRank={result.modelRank}
               thumb={thumb}
               onRedraw={() => setPhase('draw')}
               onGuess={() => {
@@ -310,6 +325,9 @@ function PlayInner() {
               }}
               busy={guessBusy}
               wrong={wrong}
+              attempts={attemptNo}
+              hintsOpened={state.hintsOpened ?? []}
+              onOpenHint={openHint}
             />
           )}
         </aside>

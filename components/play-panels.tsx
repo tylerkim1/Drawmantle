@@ -6,7 +6,12 @@ import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
-import { formatCountdown, msUntilNextRound } from '@/lib/rounds'
+import {
+  HINT_UNLOCK_AT,
+  formatCountdown,
+  hintsForRound,
+  msUntilNextRound,
+} from '@/lib/rounds'
 
 /* ── 패널 공통 껍데기 ───────────────────────────────────────────
    모바일에서는 화면 전체, 데스크톱에서는 오른쪽 레일 카드로 쓰인다.
@@ -74,6 +79,15 @@ export function LoadingPanel({ round, attempt }: { round: number; attempt: numbe
 
 /* ── 4b · 게이지 바 피드백 (확정 시안) ─────────────────────── */
 
+/** modelRank(후보 중 정답의 순위) → 그림 방향 피드백 한 줄. 단어는 노출하지 않는다. */
+function rankMessage(modelRank?: number): string | null {
+  if (!modelRank || modelRank < 1) return null
+  if (modelRank === 1) return '🎯 AI는 이 그림이 정답과 가장 가깝다고 봐요 — 단어를 고민해볼 때예요!'
+  if (modelRank <= 3) return '🔥 거의 다 왔어요 — 정답보다 살짝 더 닮아 보이는 게 한두 개 있어요'
+  if (modelRank <= 10) return '🤔 정답보다 더 닮아 보이는 게 몇 개 있어요 — 소재를 조금 바꿔볼까요?'
+  return '🧭 지금 그림은 정답과 결이 달라 보여요 — 다른 걸 그려보세요'
+}
+
 export function FeedbackPanel({
   round,
   attempt,
@@ -81,6 +95,7 @@ export function FeedbackPanel({
   prev,
   rank,
   total,
+  modelRank,
   thumb,
   onRedraw,
   onGuess,
@@ -91,12 +106,14 @@ export function FeedbackPanel({
   prev: number | null
   rank: number
   total: number
+  modelRank?: number
   thumb?: string
   onRedraw: () => void
   onGuess: () => void
 }) {
   const b = band(score)
   const delta = typeof prev === 'number' ? score - prev : 0
+  const rankMsg = rankMessage(modelRank)
 
   return (
     <div className="flex h-full flex-1 flex-col">
@@ -126,6 +143,12 @@ export function FeedbackPanel({
         </div>
 
         <GaugeBar score={score} prev={prev} className="mt-9" />
+
+        {rankMsg && (
+          <p className="pretty mt-4 border border-line bg-field px-3 py-[10px] text-[13px] font-bold leading-[1.5]">
+            {rankMsg}
+          </p>
+        )}
 
         {typeof prev === 'number' && (
           <p className="mt-5 text-[13px] text-muted">
@@ -169,6 +192,69 @@ export function FeedbackPanel({
   )
 }
 
+/* ── 단어 힌트 — 해금돼도 열람은 본인 선택 ─────────────────── */
+
+const HINT_NAMES = ['카테고리', '글자 수', '초성'] as const
+
+export function HintList({
+  round,
+  attempts,
+  opened,
+  onOpen,
+}: {
+  round: number
+  attempts: number
+  opened: number[]
+  onOpen: (index: number) => void
+}) {
+  const hints = hintsForRound(round)
+  const values = [hints.category, `${hints.length}글자`, hints.chosung]
+
+  return (
+    <div className="mt-6 border-t border-line pt-4">
+      <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
+        힌트 — 원할 때만 열어보세요
+      </div>
+      <div className="mt-2 flex flex-col gap-[6px]">
+        {HINT_UNLOCK_AT.map((need, i) => {
+          const isOpen = opened.includes(i)
+          const unlocked = attempts >= need
+          if (isOpen) {
+            return (
+              <div
+                key={i}
+                className="flex items-center justify-between border border-accent bg-hl px-3 py-[9px] text-[13px] font-bold"
+              >
+                <span className="text-muted">{HINT_NAMES[i]}</span>
+                <span className="text-[15px] font-extrabold">{values[i]}</span>
+              </div>
+            )
+          }
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={!unlocked}
+              onClick={() => onOpen(i)}
+              className={cx(
+                'flex items-center justify-between border border-line px-3 py-[9px] text-[13px] font-bold',
+                unlocked
+                  ? 'cursor-pointer bg-card text-ink active:translate-y-px'
+                  : 'cursor-not-allowed bg-field text-muted',
+              )}
+            >
+              <span>
+                {unlocked ? '🔓' : '🔒'} 힌트 {i + 1} · {HINT_NAMES[i]}
+              </span>
+              <span className="text-[11px]">{unlocked ? '열어보기' : `${need}번 시도 후`}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /* ── 05 · 단어 맞히기 & 오답 ───────────────────────────────── */
 
 export function GuessPanel({
@@ -180,6 +266,9 @@ export function GuessPanel({
   onBack,
   busy,
   wrong,
+  attempts,
+  hintsOpened,
+  onOpenHint,
 }: {
   round: number
   best: number
@@ -189,6 +278,9 @@ export function GuessPanel({
   onBack: () => void
   busy: boolean
   wrong: { word: string; near: boolean } | null
+  attempts: number
+  hintsOpened: number[]
+  onOpenHint: (index: number) => void
 }) {
   const b = band(best)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -284,6 +376,9 @@ export function GuessPanel({
         <p className="pretty mt-[14px] text-[12px] leading-[1.5] text-muted">
           틀린 단어는 기록·순위에 남지 않아요. 마음껏 시도해도 괜찮아요.
         </p>
+
+        <HintList round={round} attempts={attempts} opened={hintsOpened} onOpen={onOpenHint} />
+
         <p className="mt-auto pt-4 text-center text-[12px] text-muted">한글 한 단어 · 띄어쓰기 없이</p>
       </div>
     </div>
