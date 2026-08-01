@@ -287,6 +287,9 @@ function ResultInner() {
               오늘의 그림 그리기
             </BtnLink>
           )}
+          <Link href="/" className="flex-none text-[13px] font-bold">
+            🏠 홈
+          </Link>
           <Link href="/archive" className="flex-none text-[13px] font-bold">
             지난 회차 →
           </Link>
