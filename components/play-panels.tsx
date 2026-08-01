@@ -6,7 +6,13 @@ import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
-import { LENGTH_HINT_AT, formatCountdown, hintsForRound, msUntilNextRound } from '@/lib/rounds'
+import {
+  GUESS_LIMIT,
+  LENGTH_HINT_AT,
+  formatCountdown,
+  hintsForRound,
+  msUntilNextRound,
+} from '@/lib/rounds'
 
 /* ── 패널 공통 껍데기 ───────────────────────────────────────────
    모바일에서는 화면 전체, 데스크톱에서는 오른쪽 레일 카드로 쓰인다.
@@ -260,6 +266,7 @@ export function GuessPanel({
   attempts,
   hintsOpened,
   onOpenHint,
+  guessesLeft,
 }: {
   round: number
   best: number
@@ -272,7 +279,9 @@ export function GuessPanel({
   attempts: number
   hintsOpened: number[]
   onOpenHint: (index: number) => void
+  guessesLeft: number
 }) {
+  const exhausted = guessesLeft <= 0
   const b = band(best)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -330,42 +339,63 @@ export function GuessPanel({
           </>
         )}
 
-        <div className="mt-6 flex items-center border border-line bg-field px-4">
-          <input
-            ref={inputRef}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={(e) => {
-              // 한글 조합 중 Enter 는 무시 (IME 확정용 Enter)
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) onSubmit()
-            }}
-            placeholder={wrong ? '다른 단어 입력' : '정답 단어'}
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-label="정답 단어 입력"
-            className="w-full flex-1 border-0 bg-transparent py-[18px] font-sans text-[22px] font-bold text-ink outline-none"
-          />
-          {!value && <span className="h-[26px] w-[2px] animate-dm-pulse bg-accent" aria-hidden />}
-        </div>
+        {exhausted ? (
+          <div className="mt-6 border border-line bg-field p-4">
+            <div className="text-[15px] font-extrabold">오늘의 맞히기 기회를 다 썼어요</div>
+            <p className="pretty mt-2 text-[13px] leading-[1.5] text-muted">
+              그림 유사도는 계속 올릴 수 있어요. 정답은 내일 새 회차와 함께 공개돼요!
+            </p>
+            <Btn variant="ghost" size="sm" className="mt-3 w-full" onClick={onBack}>
+              다시 그리기
+            </Btn>
+          </div>
+        ) : (
+          <>
+            <div className="mt-6 flex items-center border border-line bg-field px-4">
+              <input
+                ref={inputRef}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                onKeyDown={(e) => {
+                  // 한글 조합 중 Enter 는 무시 (IME 확정용 Enter)
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) onSubmit()
+                }}
+                placeholder={wrong ? '다른 단어 입력' : '정답 단어'}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label="정답 단어 입력"
+                className="w-full flex-1 border-0 bg-transparent py-[18px] font-sans text-[22px] font-bold text-ink outline-none"
+              />
+              {!value && <span className="h-[26px] w-[2px] animate-dm-pulse bg-accent" aria-hidden />}
+            </div>
 
-        <Btn
-          className="mt-[14px] w-full"
-          size="md"
-          onClick={onSubmit}
-          disabled={busy || !value.trim()}
-        >
-          {busy ? '확인 중…' : wrong ? '다시 맞히기' : '맞히기'}
-        </Btn>
+            <Btn
+              className="mt-[14px] w-full"
+              size="md"
+              onClick={onSubmit}
+              disabled={busy || !value.trim()}
+            >
+              {busy ? '확인 중…' : wrong ? '다시 맞히기' : '맞히기'}
+            </Btn>
 
-        {wrong && (
-          <Btn variant="ghost" size="sm" className="mt-[10px] w-full" onClick={onBack}>
-            다시 그리기
-          </Btn>
+            <p className="mt-2 text-center text-[12px] font-bold text-muted">
+              오늘 남은 기회{' '}
+              <b className={guessesLeft <= 2 ? 'text-accent' : 'text-ink'}>
+                {guessesLeft}/{GUESS_LIMIT}
+              </b>
+            </p>
+
+            {wrong && (
+              <Btn variant="ghost" size="sm" className="mt-[10px] w-full" onClick={onBack}>
+                다시 그리기
+              </Btn>
+            )}
+          </>
         )}
 
         <p className="pretty mt-[14px] text-[12px] leading-[1.5] text-muted">
-          틀린 단어는 기록·순위에 남지 않아요. 마음껏 시도해도 괜찮아요.
+          틀려도 점수·순위에는 영향이 없어요. 확신이 설 때 신중하게 써보세요.
         </p>
 
         <HintList round={round} attempts={attempts} opened={hintsOpened} onOpen={onOpenHint} />

@@ -111,6 +111,9 @@ export function nearWordsForRound(round: number): string[] {
 
 export const LENGTH_HINT_AT = 3
 
+/** 하루(회차당) 단어 맞히기 제한 — 그림이 메인이 되도록 브루트포스를 막는다. */
+export const GUESS_LIMIT = 5
+
 export function hintsForRound(round: number): { category: string; length: number } {
   const answer = ANSWERS[answerIndex(round)]
   return {

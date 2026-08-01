@@ -18,8 +18,10 @@ export type RoundState = {
   solved: boolean
   /** 최고점 그림의 썸네일 dataURL */
   thumb?: string
-  /** 열어본 단어 힌트 인덱스(0 카테고리 · 1 글자 수 · 2 초성) — 연 것만 계속 보인다. */
+  /** 열어본 단어 힌트 인덱스(1 = 글자 수) — 연 것만 계속 보인다. */
   hintsOpened?: number[]
+  /** 이 회차에 사용한 단어 맞히기 횟수 (하루 GUESS_LIMIT회 제한) */
+  guesses?: number
 }
 
 const NS = 'drawmantle:v1'

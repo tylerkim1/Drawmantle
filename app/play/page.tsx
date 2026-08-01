@@ -25,7 +25,7 @@ import { useTheme } from '@/components/theme-provider'
 import { Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
-import { hintsForRound, todayRound } from '@/lib/rounds'
+import { GUESS_LIMIT, hintsForRound, todayRound } from '@/lib/rounds'
 import { applyAttempt, getNickname, getPlayerId, useRoundState } from '@/lib/store'
 
 type Phase = 'draw' | 'submitting' | 'feedback' | 'guess'
@@ -125,10 +125,12 @@ function PlayInner() {
     [update],
   )
 
-  /* ── 단어 맞히기 → 목업 정답 판정 API ───────────────────── */
+  /* ── 단어 맞히기 — 하루 GUESS_LIMIT회 제한 ──────────────── */
+  const guessesLeft = Math.max(0, GUESS_LIMIT - (state.guesses ?? 0))
+
   const submitGuess = useCallback(async () => {
     const word = guess.trim()
-    if (!word || guessBusy) return
+    if (!word || guessBusy || guessesLeft <= 0) return
 
     setGuessBusy(true)
     setError(null)
@@ -142,10 +144,11 @@ function PlayInner() {
       const data = (await res.json()) as GuessResponse
 
       if (data.correct) {
-        update((p) => ({ ...p, solved: true }))
+        update((p) => ({ ...p, solved: true, guesses: (p.guesses ?? 0) + 1 }))
         router.push('/result')
         return
       }
+      update((p) => ({ ...p, guesses: (p.guesses ?? 0) + 1 }))
       setWrong({ word, near: data.near })
       setGuess('')
     } catch {
@@ -153,7 +156,7 @@ function PlayInner() {
     } finally {
       setGuessBusy(false)
     }
-  }, [guess, guessBusy, round, router, update])
+  }, [guess, guessBusy, guessesLeft, round, router, update])
 
   /* ── 이미 오늘의 단어를 맞힌 경우 (8b) ──────────────────── */
   if (ready && state.solved) {
@@ -345,6 +348,7 @@ function PlayInner() {
               attempts={attemptNo}
               hintsOpened={state.hintsOpened ?? []}
               onOpenHint={openHint}
+              guessesLeft={guessesLeft}
             />
           )}
         </aside>
