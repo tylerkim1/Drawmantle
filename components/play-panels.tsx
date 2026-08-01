@@ -119,7 +119,7 @@ export function FeedbackPanel({
     <div className="flex h-full flex-1 flex-col">
       <PanelHead round={round} right={`${attempt}번째 시도`} />
 
-      <div className="flex flex-1 flex-col justify-center px-6 py-7">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col px-6 py-5">
         <div className="flex items-center gap-4">
           <div className="h-[72px] w-[72px] flex-none border border-line bg-paper">
             {thumb ? (
@@ -142,16 +142,16 @@ export function FeedbackPanel({
           </div>
         </div>
 
-        <GaugeBar score={score} prev={prev} className="mt-9" />
+        <GaugeBar score={score} prev={prev} className="mt-6" />
 
         {rankMsg && (
-          <p className="pretty mt-4 border border-line bg-field px-3 py-[10px] text-[13px] font-bold leading-[1.5]">
+          <p className="pretty mt-3 border border-line bg-field px-3 py-[10px] text-[13px] font-bold leading-[1.5]">
             {rankMsg}
           </p>
         )}
 
         {typeof prev === 'number' && (
-          <p className="mt-5 text-[13px] text-muted">
+          <p className="mt-3 text-[13px] text-muted">
             직전 <b className="text-ink">{prev}</b> → <b className="text-ink">{score}</b>
             {delta > 0
               ? ` · ${delta}점 올랐어요`
@@ -161,7 +161,7 @@ export function FeedbackPanel({
           </p>
         )}
 
-        <div className="mt-6 flex items-center justify-between border border-line px-4 py-[14px]">
+        <div className="mt-4 flex items-center justify-between border border-line px-4 py-[10px]">
           <div>
             <div className="text-[11px] font-bold text-muted">전체 순위</div>
             <div className="text-[20px] font-extrabold">
@@ -175,7 +175,7 @@ export function FeedbackPanel({
         </div>
       </div>
 
-      <div className="flex-none border-t border-line px-6 pb-6 pt-4">
+      <div className="flex-none border-t border-line px-6 pb-4 pt-3">
         <div className="flex gap-[10px]">
           <Btn variant="ghost" size="sm" className="flex-1 text-[15px]" onClick={onRedraw}>
             다시 그리기
@@ -184,7 +184,7 @@ export function FeedbackPanel({
             단어 맞히기
           </Btn>
         </div>
-        <BtnLink href="/result" variant="ghost" size="sm" className="mt-[10px] block w-full text-[14px]">
+        <BtnLink href="/result" variant="ghost" size="sm" className="mt-2 block w-full text-[14px]">
           🏆 리더보드 보기
         </BtnLink>
       </div>
@@ -298,7 +298,7 @@ export function GuessPanel({
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col px-6 py-8">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col px-6 py-6">
         {wrong ? (
           <>
             <h2 className="font-exp text-[28px] font-extrabold leading-[1.15]">아쉬워요!</h2>
