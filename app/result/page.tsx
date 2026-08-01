@@ -6,7 +6,6 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { GridTile, ListRow, PodiumRow } from '@/components/leaderboard'
 import { ShareCard } from '@/components/share-card'
-import { ThemeToggle } from '@/components/theme-provider'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import type { Entry } from '@/lib/leaderboard'
@@ -59,7 +58,7 @@ function ResultInner() {
   const rows: Entry[] = useMemo(() => {
     if (!lb) return []
     const toEntry = (
-      e: { rank: number; nick: string; score: number; me: boolean; thumb?: string },
+      e: { rank: number; nick: string; score: number; me: boolean; thumb?: string; attempt?: number },
     ): Entry => {
       // 내 그림은 로컬 캔버스 썸네일을 쓰고, 남의 그림은 공개 후에만 보인다.
       const thumb = e.me ? state.thumb : e.thumb
@@ -71,6 +70,7 @@ function ResultInner() {
         me: e.me,
         thumb,
         hidden: !e.me && !thumb,
+        attempt: e.attempt,
       }
     }
     const list = lb.entries.map(toEntry)
@@ -111,10 +111,7 @@ function ResultInner() {
     <div className="flex min-h-[100dvh] justify-center bg-board lg:items-start lg:p-10">
       <div className="flex w-full max-w-[430px] flex-col bg-card lg:max-w-[1080px] lg:border lg:border-line lg:shadow-block">
         {/* ══ 헤더 — 정답은 맞힌 뒤에만 공개 ═══════════════════ */}
-        <header className="relative flex-none border-b border-line bg-accent px-6 py-6 text-white lg:flex lg:items-end lg:justify-between lg:px-8 lg:py-7">
-          <div className="absolute right-4 top-4">
-            <ThemeToggle compact />
-          </div>
+        <header className="flex-none border-b border-line bg-accent px-6 py-6 text-white lg:flex lg:items-end lg:justify-between lg:px-8 lg:py-7">
           <div>
             <div className="text-[12px] font-extrabold tracking-[3px] opacity-85">
               #{round} · {revealed ? '정답 공개' : '리더보드'}
@@ -141,8 +138,8 @@ function ResultInner() {
                 </span>
               </div>
 
-              {/* 데스크톱 — D·4 헤더 지표 3개 (우측 상단 테마 토글과 겹치지 않게 여백) */}
-              <div className="hidden lg:flex lg:gap-6 lg:pr-14 lg:text-right">
+              {/* 데스크톱 — D·4 헤더 지표 3개 */}
+              <div className="hidden lg:flex lg:gap-6 lg:text-right">
                 <div>
                   <div className="text-[11px] font-bold opacity-80">내 최고</div>
                   <div className="font-exp text-[34px] font-black leading-none">{state.best}</div>

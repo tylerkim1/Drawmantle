@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
-import { ThemeToggle } from '@/components/theme-provider'
 import { BtnLink, Shell } from '@/components/ui'
 import { band } from '@/lib/band'
 import { formatCountdown, formatHeaderDate, msUntilNextRound, todayRound } from '@/lib/rounds'
@@ -34,12 +33,9 @@ export default function LandingPage() {
       <div className="flex flex-1 flex-col p-7 lg:p-[52px] lg:pr-10">
         <div className="flex items-center justify-between">
           <div className="font-exp text-[22px] font-black tracking-[-.5px]">그맨틀</div>
-          <div className="flex items-center gap-3">
-            <span className="text-[11px] font-bold tracking-[2px] text-muted">
-              {formatHeaderDate(today)}
-            </span>
-            <ThemeToggle compact />
-          </div>
+          <span className="text-[11px] font-bold tracking-[2px] text-muted">
+            {formatHeaderDate(today)}
+          </span>
         </div>
 
         <div className="mt-11 lg:mt-auto">
@@ -69,7 +65,7 @@ export default function LandingPage() {
           {played ? <ResumeBlock solved={solved} best={state.best} rank={state.bestRank} total={state.total} /> : null}
 
           <div className="lg:flex lg:items-center lg:gap-4">
-            <BtnLink href="/play" className="block w-full lg:w-auto lg:px-9">
+            <BtnLink href={solved ? '/result' : '/play'} className="block w-full lg:w-auto lg:px-9">
               {played ? (solved ? '오늘 결과 보기' : '이어서 그리기') : '오늘의 그림 그리기'}
             </BtnLink>
             <div className="mt-4 flex items-center justify-between lg:mt-0 lg:gap-5">

@@ -29,6 +29,9 @@ export function PodiumRow({ entry }: { entry: Entry }) {
           {entry.nick}
           {entry.me && <span className="ml-[6px] bg-accent px-[6px] py-px text-[10px] text-white">나</span>}
         </div>
+        {entry.attempt && (
+          <div className="text-[11px] font-bold text-muted">{entry.attempt}번째 시도</div>
+        )}
       </div>
       <div className="font-exp text-[30px] font-black" style={{ color: b.color }}>
         {entry.score}
@@ -55,6 +58,9 @@ export const ListRow = forwardRef<HTMLDivElement, { entry: Entry }>(function Lis
           {entry.nick}
         </span>
         {entry.me && <span className="flex-none bg-accent px-[6px] py-px text-[10px] font-extrabold text-white">나</span>}
+        {entry.attempt && (
+          <span className="flex-none text-[11px] font-bold text-muted">· {entry.attempt}번째</span>
+        )}
       </div>
       <div className="flex-none text-right">
         <div className="font-exp text-[20px] font-black leading-none" style={{ color: b.color }}>
@@ -100,6 +106,9 @@ export const GridTile = forwardRef<HTMLDivElement, { entry: Entry }>(function Gr
         <span className={cx('truncate text-[10px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
           {entry.nick}
         </span>
+        {entry.attempt && (
+          <span className="flex-none text-[9px] font-bold text-muted">{entry.attempt}회</span>
+        )}
         <span className="flex-none font-exp text-[16px] font-black" style={{ color: b.color }}>
           {entry.score}
         </span>

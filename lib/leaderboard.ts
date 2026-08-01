@@ -14,6 +14,8 @@ export type Entry = {
   thumb?: string
   /** 아직 공개 전이라 그림을 가리고 placeholder("?")를 보여줄지 */
   hidden?: boolean
+  /** 최고점 그림이 몇 번째 시도였는지 */
+  attempt?: number
 }
 
 export const NICK_ADJ = [

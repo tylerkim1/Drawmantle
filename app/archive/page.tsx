@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { ThemeToggle } from '@/components/theme-provider'
 import { Shell } from '@/components/ui'
 import { band } from '@/lib/band'
 import { cx } from '@/lib/cx'
@@ -33,12 +32,9 @@ export default function ArchivePage() {
     <Shell panelClassName="lg:max-w-[560px] lg:h-[720px]">
       <header className="flex flex-none items-center justify-between border-b border-line px-6 py-5">
         <div className="font-exp text-[22px] font-black">지난 회차</div>
-        <div className="flex items-center gap-3">
-          <ThemeToggle compact />
-          <Link href="/" className="text-[13px] font-bold">
-            닫기 ✕
-          </Link>
-        </div>
+        <Link href="/" className="text-[13px] font-bold">
+          닫기 ✕
+        </Link>
       </header>
 
       {ready && (

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   DrawCanvas,
@@ -21,7 +21,7 @@ import {
   LoadingPanel,
 } from '@/components/play-panels'
 import { NicknameGate } from '@/components/nickname-gate'
-import { ThemeToggle, useTheme } from '@/components/theme-provider'
+import { useTheme } from '@/components/theme-provider'
 import { Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
@@ -35,6 +35,19 @@ function PlayInner() {
   const { theme } = useTheme()
   const [round] = useState(() => todayRound())
   const { state, ready, update } = useRoundState(round)
+
+  // 순위는 제출 시점에 저장해 둔 값(다른 사람이 내면 금방 낡는다) 대신
+  // 공용 리더보드에서 현재 값을 받아 보여준다.
+  const [live, setLive] = useState<{ rank: number; total: number } | null>(null)
+  useEffect(() => {
+    if (!ready || state.best <= 0) return
+    fetch(`/api/leaderboard?round=${round}&playerId=${encodeURIComponent(getPlayerId())}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.me) setLive({ rank: d.me.rank, total: d.total })
+      })
+      .catch(() => {})
+  }, [round, ready, state.best])
 
   const strokesRef = useRef<Stroke[]>([])
   const canvasRef = useRef<DrawCanvasHandle>(null)
@@ -151,9 +164,8 @@ function PlayInner() {
             <Link href="/" className="font-exp text-[20px] font-black text-ink no-underline hover:no-underline">
               그맨틀
             </Link>
-            <ThemeToggle compact />
           </header>
-          <AlreadyPlayedScreen best={state.best} rank={state.bestRank} />
+          <AlreadyPlayedScreen best={state.best} rank={live?.rank ?? state.bestRank} />
         </div>
       </div>
     )
@@ -195,7 +207,6 @@ function PlayInner() {
                 <span>
                   내 최고 <b>{state.best || '—'}</b>
                 </span>
-                <ThemeToggle compact />
               </div>
             </header>
 
@@ -283,8 +294,8 @@ function PlayInner() {
               round={round}
               attempts={attemptNo}
               best={state.best}
-              rank={state.bestRank}
-              total={state.total}
+              rank={live?.rank ?? state.bestRank}
+              total={live?.total ?? state.total}
               onGuess={() => {
                 setWrong(null)
                 setPhase('guess')

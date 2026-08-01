@@ -15,7 +15,7 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
     return NextResponse.json({ error: 'invalid json' }, { status: 400 })
   }
 
-  const { round, features, image, playerId, nick, thumb } = body ?? {}
+  const { round, features, image, playerId, nick, thumb, attempt } = body ?? {}
   if (
     typeof round !== 'number' ||
     !features ||
@@ -39,10 +39,22 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
     const safeThumb =
       typeof thumb === 'string' && thumb.startsWith('data:image/') ? thumb.slice(0, 200_000) : undefined
 
+    const safeAttempt =
+      typeof attempt === 'number' && Number.isFinite(attempt) && attempt >= 1
+        ? Math.min(Math.floor(attempt), 999)
+        : undefined
+
     let rank = 1
     let total = 1
     if (pid) {
-      const ranked = await submitScore(round, pid, safeNick, modelResult.score, safeThumb)
+      const ranked = await submitScore(
+        round,
+        pid,
+        safeNick,
+        modelResult.score,
+        safeThumb,
+        safeAttempt,
+      )
       rank = ranked.rank
       total = ranked.total
     }

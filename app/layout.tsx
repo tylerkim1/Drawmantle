@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 
-import { ThemeProvider, themeBootScript } from '@/components/theme-provider'
+import { ThemeProvider } from '@/components/theme-provider'
 
 import './globals.css'
 
@@ -29,7 +29,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Archivo+Expanded:wght@700;800;900&display=swap"
           rel="stylesheet"
         />
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body>
         <ThemeProvider>{children}</ThemeProvider>
