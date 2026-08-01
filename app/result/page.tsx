@@ -8,7 +8,7 @@ import { GridTile, ListRow, PodiumRow } from '@/components/leaderboard'
 import { ShareCard } from '@/components/share-card'
 import { ThemeToggle } from '@/components/theme-provider'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
-import { topPercent } from '@/lib/band'
+import { band, topPercent } from '@/lib/band'
 import type { Entry } from '@/lib/leaderboard'
 import type { Leaderboard } from '@/lib/leaderboard-store'
 import { answerForRound, formatShortDate, dateForRound, todayRound } from '@/lib/rounds'
@@ -242,7 +242,12 @@ function ResultInner() {
                         {i + 1}
                       </span>
                     </div>
-                    <div className="mt-1 text-center font-exp text-[15px] font-black">{h.score}</div>
+                    <div
+                      className="mt-1 text-center font-exp text-[15px] font-black"
+                      style={{ color: band(h.score).color }}
+                    >
+                      {h.score}
+                    </div>
                   </div>
                 ))}
               </div>
