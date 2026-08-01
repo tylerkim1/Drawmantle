@@ -148,3 +148,5 @@ SHOTS=1 npm run verify                       # .verify/ 에 스크린샷까지
 
 페이지 4개(홈 `/` · 그리기 `/play` · 결과 `/result` · 지난 회차 `/archive`)의 이동 관계는
 [구조도.png](구조도.png) 참고. 내비게이션(버튼 → 목적지)이 바뀌면 이 구조도도 갱신할 것.
+구조도는 `node scripts/render-page-map.mjs scripts/page-map.html 구조도.png` 로 다시 그린다
+(설치된 Chrome 사용 · scripts/page-map.html 의 mermaid 정의를 고친 뒤 실행).

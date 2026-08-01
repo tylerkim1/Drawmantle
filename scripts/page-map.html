@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #e9e7e2; font-family: 'Archivo', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif; }
+  #shot { width: 920px; padding: 16px 18px 18px; box-sizing: border-box; }
+  .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2.5px; color: #7c7770; text-transform: uppercase; margin: 0 0 10px; }
+  .panel { background: #ffffff; border: 2px solid #161514; box-shadow: 8px 8px 0 rgba(22,21,20,.16); padding: 16px; }
+  .panel pre.mermaid { margin: 0; display: flex; justify-content: center; background: #ffffff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; }
+  .legend span { font-size: 12px; font-weight: 700; color: #7c7770; display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 12px; height: 12px; border: 2px solid #161514; display: inline-block; }
+</style>
+</head>
+<body>
+<div id="shot">
+  <div class="eyebrow">한눈에 보기</div>
+  <div class="panel">
+    <pre class="mermaid">
+flowchart TD
+  home["🏠 홈  /"]
+  play["✏️ 그리기  /play"]
+  result["🏆 결과·리더보드  /result"]
+  archive["🗂 지난 회차  /archive"]
+
+  home -- "오늘의 그림 그리기 · 이어서" --> play
+  home -- "오늘 결과 보기 (맞힌 뒤)" --> result
+  home -- "지난 회차 보기" --> archive
+  home -- "닉네임 바꾸기" --> play
+  play -- "리더보드 보기" --> result
+  play -- "단어 맞히기 성공" --> result
+  play -- "#N 로고" --> home
+  result -- "그리기 버튼" --> play
+  result -- "지난 회차" --> archive
+  result -- "🏠 홈" --> home
+  archive -- "회차 카드" --> result
+  archive -- "오늘 미완 카드" --> play
+  archive -- "닫기 ✕" --> home
+
+  classDef homeC fill:#f7f6f3,stroke:#161514,stroke-width:2px,color:#161514
+  classDef playC fill:#2f6f8f,stroke:#161514,stroke-width:2px,color:#ffffff
+  classDef resultC fill:#ec3013,stroke:#161514,stroke-width:2px,color:#ffffff
+  classDef archiveC fill:#c8860a,stroke:#161514,stroke-width:2px,color:#ffffff
+  class home homeC
+  class play playC
+  class result resultC
+  class archive archiveC
+    </pre>
+  </div>
+  <div class="legend">
+    <span><span class="dot" style="background:#f7f6f3"></span>홈 · 크림</span>
+    <span><span class="dot" style="background:#2f6f8f"></span>그리기 · 파랑</span>
+    <span><span class="dot" style="background:#ec3013"></span>결과 · 빨강</span>
+    <span><span class="dot" style="background:#c8860a"></span>지난 회차 · 주황</span>
+  </div>
+</div>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
+  mermaid.initialize({ startOnLoad: false, theme: 'neutral', flowchart: { curve: 'basis' } })
+  await mermaid.run()
+  window.__done = true
+</script>
+</body>
+</html>
