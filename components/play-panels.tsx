@@ -243,7 +243,7 @@ export function HintList({
           >
             <span>{lengthUnlocked ? '🔓' : '🔒'} 글자 수 — 원할 때만</span>
             <span className="text-[11px]">
-              {lengthUnlocked ? '열어보기' : `${LENGTH_HINT_AT}번 시도 후`}
+              {lengthUnlocked ? '열어보기' : `그리기 ${LENGTH_HINT_AT}회 이후`}
             </span>
           </button>
         )}
