@@ -106,30 +106,14 @@ export function nearWordsForRound(round: number): string[] {
 
 /* ── 단어 힌트 (열람은 플레이어 선택) ─────────────────────────── */
 
-const CHOSUNG = [
-  'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ',
-  'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
-] as const
+/** 힌트 해금에 필요한 시도 횟수 — 카테고리 / 글자 수 순. */
+export const HINT_UNLOCK_AT = [3, 6] as const
 
-function chosungOf(word: string): string {
-  return [...word]
-    .map((ch) => {
-      const code = ch.charCodeAt(0) - 0xac00
-      if (code < 0 || code > 11171) return ch
-      return CHOSUNG[Math.floor(code / 588)]
-    })
-    .join('')
-}
-
-/** 힌트 해금에 필요한 시도 횟수 — 카테고리 / 글자 수 / 초성 순. */
-export const HINT_UNLOCK_AT = [3, 6, 10] as const
-
-export function hintsForRound(round: number): { category: string; length: number; chosung: string } {
+export function hintsForRound(round: number): { category: string; length: number } {
   const answer = ANSWERS[answerIndex(round)]
   return {
     category: answer.category,
     length: [...answer.word].length,
-    chosung: chosungOf(answer.word),
   }
 }
 

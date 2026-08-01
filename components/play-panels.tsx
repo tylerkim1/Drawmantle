@@ -194,7 +194,7 @@ export function FeedbackPanel({
 
 /* ── 단어 힌트 — 해금돼도 열람은 본인 선택 ─────────────────── */
 
-const HINT_NAMES = ['카테고리', '글자 수', '초성'] as const
+const HINT_NAMES = ['카테고리', '글자 수'] as const
 
 export function HintList({
   round,
@@ -208,7 +208,7 @@ export function HintList({
   onOpen: (index: number) => void
 }) {
   const hints = hintsForRound(round)
-  const values = [hints.category, `${hints.length}글자`, hints.chosung]
+  const values = [hints.category, `${hints.length}글자`]
 
   return (
     <div className="mt-6 border-t border-line pt-4">
