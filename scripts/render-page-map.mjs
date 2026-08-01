@@ -1,9 +1,9 @@
-// 구조도.png 재생성 — 원본은 Sitemap.dc.html (디자인 시안).
+// 구조도.png 재생성 — 원본은 scripts/sitemap.html (앱 기준으로 유지·수정).
 // 사용법: node scripts/render-page-map.mjs [입력.html] [출력.png]
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
-const [htmlPath = 'Sitemap.dc.html', outPath = '구조도.png'] = process.argv.slice(2)
+const [htmlPath = 'scripts/sitemap.html', outPath = '구조도.png'] = process.argv.slice(2)
 
 const require = createRequire(pathToFileURL(`${process.cwd()}/package.json`).href)
 const { chromium } = require('playwright-core')
