@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/modernist-35c5eb2c-7ed9-44b7-b448-5d6fbca847f4/styles.css">
+<script src="_ds/modernist-35c5eb2c-7ed9-44b7-b448-5d6fbca847f4/_ds_bundle.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800;900&family=Archivo+Expanded:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{background:var(--color-bg,#f3f2f2);font-family:'Archivo',system-ui,sans-serif;color:var(--color-text,#201e1d)}
+  a{color:var(--color-accent,#ec3013)} a:hover{text-decoration:underline}
+</style>
+</helmet>
+<div style="width:1360px;padding:56px 60px 64px;background:var(--color-bg,#f3f2f2)">
+
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid var(--color-text,#201e1d);padding-bottom:18px;margin-bottom:14px">
+    <div>
+      <div style="font-size:12px;font-weight:800;letter-spacing:3px;color:var(--color-accent,#ec3013)">DRAWMANTLE · SITE MAP</div>
+      <div style="font-family:'Archivo Expanded',sans-serif;font-weight:900;font-size:34px;letter-spacing:-.5px;margin-top:4px">그맨틀 · 페이지 구조도</div>
+    </div>
+    <div style="display:flex;gap:24px;align-items:center;padding-bottom:4px">
+      <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700"><span style="width:28px;height:0;border-top:3px solid var(--color-accent,#ec3013)"></span>핵심 데일리 루프</span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770)"><span style="width:28px;height:0;border-top:2px solid var(--color-neutral-500,#8a8580)"></span>보조 이동</span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770)"><span style="width:14px;height:14px;border:2px dashed var(--color-neutral-500,#8a8580)"></span>페이지 이동 없음</span>
+    </div>
+  </div>
+  <div style="font-size:14px;color:var(--color-neutral-600,#7c7770);margin-bottom:28px">페이지는 단 4개. 나머지(로딩·피드백·단어 맞히기·에러)는 <b style="color:var(--color-text,#201e1d)">/play 안의 상태</b>입니다. 모든 화면의 로고·닫기는 홈으로 가므로 화살표를 생략했어요.</div>
+
+  <div style="position:relative;width:1240px;height:660px">
+    <svg width="1240" height="660" viewBox="0 0 1240 660" style="position:absolute;inset:0" fill="none">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ec3013"/></marker>
+        <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a8580"/></marker>
+      </defs>
+      <!-- core loop (red) -->
+      <path d="M310 165 L486 165" stroke="var(--color-accent,#ec3013)" stroke-width="3" marker-end="url(#ar)"/>
+      <path d="M745 165 L921 165" stroke="var(--color-accent,#ec3013)" stroke-width="3" marker-end="url(#ar)"/>
+      <path d="M930 205 L754 205" stroke="var(--color-accent,#ec3013)" stroke-width="3" marker-end="url(#ar)"/>
+      <!-- secondary (gray) -->
+      <path d="M185 130 L185 60 L1055 60 L1055 121" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
+      <path d="M185 240 L185 525 L486 525" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
+      <path d="M745 525 L1055 525 L1055 249" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
+      <path d="M620 470 L620 372" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
+    </svg>
+
+    <!-- edge labels -->
+    <div style="position:absolute;left:316px;top:112px;width:166px;text-align:center;font-size:13px;font-weight:800;color:var(--color-accent,#ec3013);line-height:1.3">오늘의 그림 그리기<br><span style="font-weight:700;font-size:12px">· 이어 그리기</span></div>
+    <div style="position:absolute;left:751px;top:112px;width:166px;text-align:center;font-size:13px;font-weight:800;color:var(--color-accent,#ec3013);line-height:1.3">단어 맞히기 성공<br><span style="font-weight:700;font-size:12px">· 포기하기</span></div>
+    <div style="position:absolute;left:751px;top:213px;width:166px;text-align:center;font-size:13px;font-weight:800;color:var(--color-accent,#ec3013)">다시 그리기 ↻</div>
+    <div style="position:absolute;left:400px;top:34px;width:440px;text-align:center;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770)">오늘 이미 완료했다면 → 결과 바로 보기</div>
+    <div style="position:absolute;left:200px;top:360px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770);line-height:1.35">지난 회차<br>보기</div>
+    <div style="position:absolute;left:762px;top:496px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770)">완료한 회차 카드 → 그날 결과</div>
+    <div style="position:absolute;left:634px;top:408px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770);line-height:1.35">오늘 미완성<br>→ 이어 그리기</div>
+
+    <!-- nodes -->
+    <div style="position:absolute;left:60px;top:130px;width:250px;height:110px;background:#ffffff;border:2px solid var(--color-text,#201e1d);box-shadow:var(--shadow-md,6px 6px 0 rgba(32,30,29,.15));padding:14px 18px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><span style="background:var(--color-text,#201e1d);color:#fff;font-weight:800;font-size:12px;padding:2px 8px">/</span><span style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--color-neutral-600,#7c7770)">화면 01</span></div>
+      <div style="font-family:'Archivo Expanded';font-weight:900;font-size:21px;margin-top:8px">홈 · 랜딩</div>
+      <div style="font-size:12px;color:var(--color-neutral-600,#7c7770);margin-top:4px">오늘 회차 · 규칙 3줄 · 닉네임</div>
+    </div>
+
+    <div style="position:absolute;left:495px;top:130px;width:250px;height:110px;background:#ffffff;border:3px solid var(--color-accent,#ec3013);box-shadow:var(--shadow-md,6px 6px 0 rgba(32,30,29,.15));padding:14px 18px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><span style="background:var(--color-accent,#ec3013);color:#fff;font-weight:800;font-size:12px;padding:2px 8px">/play</span><span style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--color-neutral-600,#7c7770)">화면 02–05</span></div>
+      <div style="font-family:'Archivo Expanded';font-weight:900;font-size:21px;margin-top:8px">그리기</div>
+      <div style="font-size:12px;color:var(--color-neutral-600,#7c7770);margin-top:4px">캔버스 → 제출 ↻ 피드백 · 단어 맞히기</div>
+    </div>
+
+    <div style="position:absolute;left:930px;top:130px;width:250px;height:110px;background:#ffffff;border:3px solid var(--color-accent,#ec3013);box-shadow:var(--shadow-md,6px 6px 0 rgba(32,30,29,.15));padding:14px 18px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><span style="background:var(--color-accent,#ec3013);color:#fff;font-weight:800;font-size:12px;padding:2px 8px">/result</span><span style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--color-neutral-600,#7c7770)">화면 06–07</span></div>
+      <div style="font-family:'Archivo Expanded';font-weight:900;font-size:21px;margin-top:8px">결과 · 리더보드</div>
+      <div style="font-size:12px;color:var(--color-neutral-600,#7c7770);margin-top:4px">정답 공개 · 전체 순위 · 공유 카드</div>
+    </div>
+
+    <div style="position:absolute;left:495px;top:470px;width:250px;height:110px;background:#ffffff;border:2px solid var(--color-text,#201e1d);box-shadow:var(--shadow-md,6px 6px 0 rgba(32,30,29,.15));padding:14px 18px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><span style="background:var(--color-text,#201e1d);color:#fff;font-weight:800;font-size:12px;padding:2px 8px">/archive</span><span style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--color-neutral-600,#7c7770)">화면 8a</span></div>
+      <div style="font-family:'Archivo Expanded';font-weight:900;font-size:21px;margin-top:8px">지난 회차</div>
+      <div style="font-size:12px;color:var(--color-neutral-600,#7c7770);margin-top:4px">완료 ✓ · 미완성 · 미플레이 카드</div>
+    </div>
+
+    <!-- /play internal states -->
+    <div style="position:absolute;left:495px;top:256px;width:250px;border:2px dashed var(--color-neutral-500,#8a8580);padding:10px 14px;background:var(--color-bg,#f3f2f2)">
+      <div style="font-size:10px;font-weight:800;letter-spacing:2px;color:var(--color-neutral-600,#7c7770)">/PLAY 안의 상태 (이동 없음)</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+        <span style="border:2px solid var(--color-text,#201e1d);font-size:11px;font-weight:700;padding:2px 8px;background:#fff">03 로딩</span>
+        <span style="border:2px solid var(--color-text,#201e1d);font-size:11px;font-weight:700;padding:2px 8px;background:#fff">04 유사도 피드백</span>
+        <span style="border:2px solid var(--color-text,#201e1d);font-size:11px;font-weight:700;padding:2px 8px;background:#fff">05 단어 맞히기</span>
+        <span style="border:2px solid var(--color-neutral-500,#8a8580);color:var(--color-neutral-600,#7c7770);font-size:11px;font-weight:700;padding:2px 8px;background:#fff">8c 빈 캔버스 에러</span>
+      </div>
+    </div>
+
+    <!-- global rule -->
+    <div style="position:absolute;left:60px;top:470px;width:330px;border:2px solid var(--color-text,#201e1d);background:#ffffff;padding:16px 18px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:2px;color:var(--color-accent,#ec3013)">전역 규칙</div>
+      <div style="font-size:13px;line-height:1.55;margin-top:8px;color:var(--color-text,#201e1d)"><b>모든 화면</b>의 상단 로고 · 닫기 ✕ 는 언제나 <b>홈(/)</b>으로 돌아갑니다. <span style="color:var(--color-neutral-600,#7c7770)">— 화살표 6개 대신 이 규칙 하나로 생략.</span></div>
+      <div style="font-size:12px;line-height:1.5;margin-top:10px;color:var(--color-neutral-600,#7c7770)">오답 · 빈 캔버스 에러는 페이지 이동 없이 화면 내 상태로 처리됩니다.</div>
+    </div>
+
+    <!-- result internal chips -->
+    <div style="position:absolute;left:930px;top:256px;width:250px;border:2px dashed var(--color-neutral-500,#8a8580);padding:10px 14px;background:var(--color-bg,#f3f2f2)">
+      <div style="font-size:10px;font-weight:800;letter-spacing:2px;color:var(--color-neutral-600,#7c7770)">/RESULT 안의 상태</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+        <span style="border:2px solid var(--color-text,#201e1d);font-size:11px;font-weight:700;padding:2px 8px;background:#fff">07 공유 카드</span>
+        <span style="border:2px solid var(--color-neutral-500,#8a8580);color:var(--color-neutral-600,#7c7770);font-size:11px;font-weight:700;padding:2px 8px;background:#fff">8b 카운트다운</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="border-top:2px solid var(--color-text,#201e1d);margin-top:24px;padding-top:14px;display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--color-neutral-600,#7c7770)">
+    <span>매일의 여정 — 홈 → 그리기 ↻ (제출·피드백 반복) → 결과 → 내일 다시</span>
+    <span>DRAWMANTLE.GAME · IA v2</span>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1360,&quot;height&quot;:960}}"></script>
+</body>
+</html>
