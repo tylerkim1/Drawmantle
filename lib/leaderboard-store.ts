@@ -42,9 +42,14 @@ export async function claimNickname(
   const key = `nick:owner:${round}`
   const norm = normalizeNick(nick)
   const claimed = await redis.hsetnx(key, norm, playerId)
-  if (claimed) return { ok: true }
-  const owner = await redis.hget(key, norm)
-  return String(owner) === playerId ? { ok: true } : { ok: false, reason: 'taken' }
+  if (!claimed) {
+    const owner = await redis.hget(key, norm)
+    if (String(owner) !== playerId) return { ok: false, reason: 'taken' }
+  }
+  // 이미 제출한 기록이 있어도 리더보드 표시 이름이 즉시 새 이름으로 바뀌도록
+  // 예약 성공 시 그 회차의 닉네임 해시도 같이 갱신한다.
+  await redis.hset(nickKey(round), { [playerId]: nick })
+  return { ok: true }
 }
 
 /** 제출 1회 반영 — 기존 최고보다 높을 때만 갱신하고 순위/총원을 돌려준다. */
