@@ -23,33 +23,13 @@ export type Leaderboard = { total: number; entries: LbEntry[]; me: LbMe | null }
 
 export const isConfigured = redis !== null
 
-/** 대소문자·공백 차이는 같은 이름으로 본다. */
-function normalizeNick(nick: string): string {
-  return nick.replace(/\s+/g, ' ').trim().toLowerCase()
-}
-
 /**
- * 닉네임을 해당 회차(=하루) 안에서 예약한다. 등록부가 회차별이라 하루가 지나면
- * 같은 이름을 다시 쓸 수 있다. HSETNX 로 원자적으로 선점하므로 같은 날 중복은
- * 불가능하고, 이미 자신이 가진 이름이면 성공으로 본다. Redis 미설정 시엔 통과.
+ * 리더보드 표시 이름을 설정한다. 중복 이름을 허용하므로 예약/검사 없이 그대로
+ * 저장하고, 이미 제출한 기록이 있으면 그 회차 리더보드에도 즉시 반영된다.
  */
-export async function claimNickname(
-  round: number,
-  playerId: string,
-  nick: string,
-): Promise<{ ok: boolean; reason?: 'taken' }> {
-  if (!redis) return { ok: true }
-  const key = `nick:owner:${round}`
-  const norm = normalizeNick(nick)
-  const claimed = await redis.hsetnx(key, norm, playerId)
-  if (!claimed) {
-    const owner = await redis.hget(key, norm)
-    if (String(owner) !== playerId) return { ok: false, reason: 'taken' }
-  }
-  // 이미 제출한 기록이 있어도 리더보드 표시 이름이 즉시 새 이름으로 바뀌도록
-  // 예약 성공 시 그 회차의 닉네임 해시도 같이 갱신한다.
+export async function setDisplayNick(round: number, playerId: string, nick: string): Promise<void> {
+  if (!redis) return
   await redis.hset(nickKey(round), { [playerId]: nick })
-  return { ok: true }
 }
 
 /** 제출 1회 반영 — 기존 최고보다 높을 때만 갱신하고 순위/총원을 돌려준다. */

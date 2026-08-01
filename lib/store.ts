@@ -64,13 +64,23 @@ export function getNickname(): string {
   }
 }
 
-/** 닉네임 확정 저장(최초 1회). 이후 변경하지 않는다. */
+/** 닉네임 저장. */
 export function setNickname(nick: string) {
   if (typeof window === 'undefined') return
   try {
     window.localStorage.setItem(`${NS}:nick`, nick)
   } catch {
     /* 저장 실패해도 진행은 계속 */
+  }
+}
+
+/** 닉네임 재설정용 — 지우면 그리기 페이지의 닉네임 게이트가 다시 묻는다. */
+export function clearNickname() {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(`${NS}:nick`)
+  } catch {
+    /* noop */
   }
 }
 

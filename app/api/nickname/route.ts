@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
 
-import { claimNickname } from '@/lib/leaderboard-store'
+import { setDisplayNick } from '@/lib/leaderboard-store'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-export async function POST(req: Request): Promise<NextResponse<{ ok: boolean; reason?: string; error?: string }>> {
+/** 표시 이름 설정 — 중복 허용이라 검사 없이 저장하고 리더보드에 즉시 반영한다. */
+export async function POST(req: Request): Promise<NextResponse<{ ok: boolean; error?: string }>> {
   let body: { round?: unknown; playerId?: unknown; nick?: unknown }
   try {
     body = (await req.json()) as typeof body
@@ -26,10 +27,10 @@ export async function POST(req: Request): Promise<NextResponse<{ ok: boolean; re
   }
 
   try {
-    const result = await claimNickname(round, playerId.slice(0, 64), name)
-    return NextResponse.json(result)
+    await setDisplayNick(round, playerId.slice(0, 64), name)
+    return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error('nickname claim failed', error)
+    console.error('nickname update failed', error)
     return NextResponse.json({ ok: false, error: 'unavailable' }, { status: 503 })
   }
 }

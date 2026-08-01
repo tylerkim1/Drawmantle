@@ -1,13 +1,14 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { ThemeToggle } from '@/components/theme-provider'
 import { BtnLink, Shell } from '@/components/ui'
 import { band } from '@/lib/band'
 import { formatCountdown, formatHeaderDate, msUntilNextRound, todayRound } from '@/lib/rounds'
-import { useRoundState } from '@/lib/store'
+import { clearNickname, useNickname, useRoundState } from '@/lib/store'
 
 const STEPS = [
   ['01', <>
@@ -18,8 +19,10 @@ const STEPS = [
 ] as const
 
 export default function LandingPage() {
+  const router = useRouter()
   const [round] = useState(() => todayRound())
   const { state, ready } = useRoundState(round)
+  const nick = useNickname()
   const today = new Date()
 
   const played = ready && state.attempts > 0
@@ -76,6 +79,19 @@ export default function LandingPage() {
               <span className="text-[12px] text-muted lg:hidden">손가락 예술의 시간</span>
             </div>
           </div>
+
+          {nick && (
+            <button
+              type="button"
+              onClick={() => {
+                clearNickname()
+                router.push('/play')
+              }}
+              className="mt-3 text-[12px] font-bold text-muted underline-offset-2 hover:underline"
+            >
+              ✏️ 닉네임 바꾸기 · <b className="text-ink">{nick}</b>
+            </button>
+          )}
         </div>
       </div>
 
