@@ -345,7 +345,6 @@ function PlayInner() {
               }}
               busy={guessBusy}
               wrong={wrong}
-              attempts={attemptNo}
               hintsOpened={state.hintsOpened ?? []}
               onOpenHint={openHint}
               guessesLeft={guessesLeft}

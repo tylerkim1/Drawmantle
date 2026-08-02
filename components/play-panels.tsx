@@ -6,13 +6,7 @@ import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
-import {
-  GUESS_LIMIT,
-  LENGTH_HINT_AT,
-  formatCountdown,
-  hintsForRound,
-  msUntilNextRound,
-} from '@/lib/rounds'
+import { GUESS_LIMIT, formatCountdown, hintsForRound, msUntilNextRound } from '@/lib/rounds'
 
 /* ── 패널 공통 껍데기 ───────────────────────────────────────────
    모바일에서는 화면 전체, 데스크톱에서는 오른쪽 레일 카드로 쓰인다.
@@ -194,58 +188,56 @@ export function FeedbackPanel({
 }
 
 /* ── 단어 힌트 ────────────────────────────────────────────────
-   카테고리는 항상 공개. 글자 수는 3번 시도 후 원하는 사람만 열어본다.
-   저장 키 호환을 위해 글자 수 힌트는 예전 인덱스(1)를 그대로 쓴다.
+   카테고리는 항상 공개. 글자 수·초성은 처음부터 열 수 있지만 전적으로 본인
+   선택 — 버튼을 누르기 전엔 절대 보이지 않는다. (저장 인덱스: 1 글자 수 · 2 초성)
    ──────────────────────────────────────────────────────────── */
-
-const LENGTH_HINT_INDEX = 1
 
 export function HintList({
   round,
-  attempts,
   opened,
   onOpen,
 }: {
   round: number
-  attempts: number
   opened: number[]
   onOpen: (index: number) => void
 }) {
   const hints = hintsForRound(round)
-  const lengthOpen = opened.includes(LENGTH_HINT_INDEX)
-  const lengthUnlocked = attempts >= LENGTH_HINT_AT
+  const optional = [
+    { index: 1, name: '글자 수', value: `${hints.length}글자` },
+    { index: 2, name: '초성', value: hints.chosung },
+  ]
 
   return (
     <div className="mt-6 border-t border-line pt-4">
-      <div className="text-[11px] font-extrabold tracking-[2px] text-muted">힌트</div>
+      <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
+        힌트 — 원할 때만 열어보세요
+      </div>
       <div className="mt-2 flex flex-col gap-[6px]">
         <div className="flex items-center justify-between border border-line bg-field px-3 py-[9px] text-[13px] font-bold">
           <span className="text-muted">카테고리</span>
           <span className="text-[15px] font-extrabold">{hints.category}</span>
         </div>
 
-        {lengthOpen ? (
-          <div className="flex items-center justify-between border border-accent bg-hl px-3 py-[9px] text-[13px] font-bold">
-            <span className="text-muted">글자 수</span>
-            <span className="text-[15px] font-extrabold">{hints.length}글자</span>
-          </div>
-        ) : (
-          <button
-            type="button"
-            disabled={!lengthUnlocked}
-            onClick={() => onOpen(LENGTH_HINT_INDEX)}
-            className={cx(
-              'flex items-center justify-between border border-line px-3 py-[9px] text-[13px] font-bold',
-              lengthUnlocked
-                ? 'cursor-pointer bg-card text-ink active:translate-y-px'
-                : 'cursor-not-allowed bg-field text-muted',
-            )}
-          >
-            <span>{lengthUnlocked ? '🔓' : '🔒'} 글자 수 — 원할 때만</span>
-            <span className="text-[11px]">
-              {lengthUnlocked ? '열어보기' : `그리기 ${LENGTH_HINT_AT}회 이후`}
-            </span>
-          </button>
+        {optional.map((hint) =>
+          opened.includes(hint.index) ? (
+            <div
+              key={hint.index}
+              className="flex items-center justify-between border border-accent bg-hl px-3 py-[9px] text-[13px] font-bold"
+            >
+              <span className="text-muted">{hint.name}</span>
+              <span className="text-[15px] font-extrabold">{hint.value}</span>
+            </div>
+          ) : (
+            <button
+              key={hint.index}
+              type="button"
+              onClick={() => onOpen(hint.index)}
+              className="flex cursor-pointer items-center justify-between border border-line bg-card px-3 py-[9px] text-[13px] font-bold text-ink active:translate-y-px"
+            >
+              <span>🔓 {hint.name}</span>
+              <span className="text-[11px]">열어보기</span>
+            </button>
+          ),
         )}
       </div>
     </div>
@@ -263,7 +255,6 @@ export function GuessPanel({
   onBack,
   busy,
   wrong,
-  attempts,
   hintsOpened,
   onOpenHint,
   guessesLeft,
@@ -276,7 +267,6 @@ export function GuessPanel({
   onBack: () => void
   busy: boolean
   wrong: { word: string; near: boolean } | null
-  attempts: number
   hintsOpened: number[]
   onOpenHint: (index: number) => void
   guessesLeft: number
@@ -398,7 +388,7 @@ export function GuessPanel({
           틀려도 점수·순위에는 영향이 없어요. 확신이 설 때 신중하게 써보세요.
         </p>
 
-        <HintList round={round} attempts={attempts} opened={hintsOpened} onOpen={onOpenHint} />
+        <HintList round={round} opened={hintsOpened} onOpen={onOpenHint} />
 
         <p className="mt-auto pt-4 text-center text-[12px] text-muted">한글 한 단어 · 띄어쓰기 없이</p>
       </div>

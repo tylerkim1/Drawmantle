@@ -105,20 +105,38 @@ export function nearWordsForRound(round: number): string[] {
 }
 
 /* ── 단어 힌트 ─────────────────────────────────────────────────
-   카테고리는 처음부터 공개(탐색 범위를 잡아주는 기본 정보),
-   글자 수는 시도 3번 후 원하는 사람만 열어본다.
+   카테고리는 처음부터 공개(탐색 범위를 잡아주는 기본 정보).
+   글자 수·초성은 처음부터 열 수 있지만 전적으로 본인 선택 — 열기 전엔 안 보인다.
    ──────────────────────────────────────────────────────────── */
 
-export const LENGTH_HINT_AT = 3
-
 /** 하루(회차당) 단어 맞히기 제한 — 그림이 메인이 되도록 브루트포스를 막는다. */
-export const GUESS_LIMIT = 5
+export const GUESS_LIMIT = 10
 
-export function hintsForRound(round: number): { category: string; length: number } {
+const CHOSUNG = [
+  'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ',
+  'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+] as const
+
+function chosungOf(word: string): string {
+  return [...word]
+    .map((ch) => {
+      const code = ch.charCodeAt(0) - 0xac00
+      if (code < 0 || code > 11171) return ch
+      return CHOSUNG[Math.floor(code / 588)]
+    })
+    .join('')
+}
+
+export function hintsForRound(round: number): {
+  category: string
+  length: number
+  chosung: string
+} {
   const answer = ANSWERS[answerIndex(round)]
   return {
     category: answer.category,
     length: [...answer.word].length,
+    chosung: chosungOf(answer.word),
   }
 }
 
