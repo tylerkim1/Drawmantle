@@ -57,13 +57,25 @@ function ResultInner() {
 
   const rows: Entry[] = useMemo(() => {
     if (!lb) return []
-    const toEntry = (
-      e: { rank: number; nick: string; score: number; me: boolean; thumb?: string; attempt?: number },
-    ): Entry => {
+    const mine = new Set(lb.myReactions ?? [])
+    const toEntry = (e: {
+      rank: number
+      id?: string
+      nick: string
+      score: number
+      me: boolean
+      thumb?: string
+      attempt?: number
+      solved?: boolean
+      like?: number
+      wow?: number
+    }): Entry => {
       // 내 그림은 로컬 캔버스 썸네일을 쓰고, 남의 그림은 공개 후에만 보인다.
       const thumb = e.me ? state.thumb : e.thumb
+      const id = e.id ?? ''
       return {
         rank: e.rank,
+        id,
         nick: e.me ? nick || e.nick : e.nick,
         score: e.score,
         d: '',
@@ -71,6 +83,11 @@ function ResultInner() {
         thumb,
         hidden: !e.me && !thumb,
         attempt: e.attempt,
+        solved: e.me ? state.solved || e.solved : e.solved,
+        like: e.like,
+        wow: e.wow,
+        myLike: mine.has(`${id}:like`),
+        myWow: mine.has(`${id}:wow`),
       }
     }
     const list = lb.entries.map(toEntry)
@@ -79,7 +96,30 @@ function ResultInner() {
       list.push(toEntry({ ...lb.me, me: true }))
     }
     return list
-  }, [lb, nick, state.thumb])
+  }, [lb, nick, state.thumb, state.solved])
+
+  /* ── 반응(👍/😲) — 낙관적 갱신 후 서버 기록 ─────────────── */
+  const onReact = useMemo(() => {
+    return (entry: Entry, type: 'like' | 'wow') => {
+      if (!entry.id || entry.me) return
+      if (type === 'like' ? entry.myLike : entry.myWow) return
+      setLb((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          myReactions: [...(prev.myReactions ?? []), `${entry.id}:${type}`],
+          entries: prev.entries.map((e) =>
+            e.id === entry.id ? { ...e, [type]: (e[type] ?? 0) + 1 } : e,
+          ),
+        }
+      })
+      fetch('/api/react', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ round, playerId: getPlayerId(), target: entry.id, type }),
+      }).catch(() => {})
+    }
+  }, [round])
 
   const myRank = rows.find((r) => r.me)?.rank ?? lb?.me?.rank ?? 0
   const total = lb?.total ?? 0
@@ -186,14 +226,14 @@ function ResultInner() {
             <SectionLabel className="px-5 pb-2 pt-[18px]">오늘의 TOP 3</SectionLabel>
             <div className="flex flex-col gap-[10px] px-5">
               {top3.map((e) => (
-                <PodiumRow key={e.rank} entry={e} />
+                <PodiumRow key={e.rank} entry={e} onReact={onReact} />
               ))}
             </div>
 
             <SectionLabel className="px-5 pb-2 pt-[18px]">4위부터</SectionLabel>
             <div className="flex flex-col gap-[6px] px-5 pb-5">
               {rest.map((e) => (
-                <ListRow key={e.rank} entry={e} ref={e.me ? myRowRef : undefined} />
+                <ListRow key={e.rank} entry={e} onReact={onReact} ref={e.me ? myRowRef : undefined} />
               ))}
               {remaining > 0 && (
                 <Btn variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setLimit((n) => n + 100)}>
@@ -207,7 +247,7 @@ function ResultInner() {
           <div className="hidden lg:block">
             <div className="grid grid-cols-5 gap-3 p-8">
               {rows.slice(0, Math.max(limit, myRank + 6)).map((e) => (
-                <GridTile key={e.rank} entry={e} ref={e.me ? myTileRef : undefined} />
+                <GridTile key={e.rank} entry={e} onReact={onReact} ref={e.me ? myTileRef : undefined} />
               ))}
             </div>
             {remaining > 0 && (
@@ -254,10 +294,10 @@ function ResultInner() {
             </div>
           )}
 
-          {/* ══ 공유 카드 (07) ══════════════════════════════ */}
-          {played && (
+          {/* ══ 공유 카드 — 내 그림 자랑 (맞힌 뒤에만) ═══════ */}
+          {played && revealed && (
             <div className="border-t border-line px-5 py-7 lg:px-8">
-              <SectionLabel className="mb-3">스포일러 없이 자랑하기</SectionLabel>
+              <SectionLabel className="mb-3">내 그림 자랑하기</SectionLabel>
               <div className="lg:max-w-[380px]">
                 <ShareCard
                   data={{
@@ -265,7 +305,8 @@ function ResultInner() {
                     score: state.best,
                     rank: myRank,
                     total,
-                    trail: state.history.map((h) => h.score),
+                    thumb: state.thumb,
+                    answer: answer ?? undefined,
                   }}
                 />
               </div>

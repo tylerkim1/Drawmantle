@@ -138,7 +138,7 @@ function PlayInner() {
       const res = await fetch('/api/guess', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ round, word }),
+        body: JSON.stringify({ round, word, playerId: getPlayerId() }),
       })
       if (!res.ok) throw new Error(`guess ${res.status}`)
       const data = (await res.json()) as GuessResponse

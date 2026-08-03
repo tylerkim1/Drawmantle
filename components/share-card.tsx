@@ -10,8 +10,10 @@ export type ShareData = {
   score: number
   rank: number
   total: number
-  /** 시도별 점수 — 차갑다→뜨겁다 색 칩으로 그려진다 */
-  trail: number[]
+  /** 자랑할 내 그림 — 정답을 맞힌 뒤에만 공유 카드가 뜬다. */
+  thumb?: string
+  /** 정답 단어 (맞힌 뒤라 카드에 실어도 된다) */
+  answer?: string
 }
 
 function cssVar(name: string, fallback: string) {
@@ -20,10 +22,19 @@ function cssVar(name: string, fallback: string) {
   return v || fallback
 }
 
-/** 정답 단어와 그림은 넣지 않는다 — 스포일러 없는 자랑용 카드. */
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = reject
+    img.src = src
+  })
+}
+
+/** 내 그림이 주인공인 자랑 카드. */
 async function renderShareImage(data: ShareData): Promise<string> {
   const W = 360
-  const H = 380
+  const H = 470
   const S = 3 // 3배 해상도
 
   const c = document.createElement('canvas')
@@ -44,14 +55,7 @@ async function renderShareImage(data: ShareData): Promise<string> {
   const line = cssVar('--line', '#161514')
   const muted = cssVar('--muted', '#7c7770')
   const accent = cssVar('--accent', '#ec3013')
-  const colors: Record<string, string> = {
-    cold: cssVar('--cold', '#2f6f8f'),
-    warm: cssVar('--warm', '#c8860a'),
-    hot: cssVar('--hot', '#ec3013'),
-  }
-
-  const b = band(data.score)
-  const bandColor = colors[b.key]
+  const bandColor = cssVar(`--${band(data.score).key}`, accent)
 
   ctx.fillStyle = paper
   ctx.fillRect(0, 0, W, H)
@@ -61,7 +65,7 @@ async function renderShareImage(data: ShareData): Promise<string> {
 
   const center = W / 2
 
-  // 헤더 — 로고 + 그맨틀 #142
+  // 헤더 — 로고 + 그맨틀 #N
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = ink
@@ -70,51 +74,65 @@ async function renderShareImage(data: ShareData): Promise<string> {
   const titleW = ctx.measureText(title).width
   const markX = center - titleW / 2 - 34
   ctx.fillStyle = accent
-  ctx.fillRect(markX, 30, 26, 26)
+  ctx.fillRect(markX, 28, 26, 26)
   ctx.strokeStyle = '#fff'
   ctx.lineWidth = 3
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.beginPath()
-  ctx.moveTo(markX + 4, 30 + 21)
-  ctx.lineTo(markX + 17, 30 + 5)
-  ctx.lineTo(markX + 22, 30 + 10)
-  ctx.lineTo(markX + 9, 30 + 21)
+  ctx.moveTo(markX + 4, 28 + 21)
+  ctx.lineTo(markX + 17, 28 + 5)
+  ctx.lineTo(markX + 22, 28 + 10)
+  ctx.lineTo(markX + 9, 28 + 21)
   ctx.closePath()
   ctx.stroke()
   ctx.fillStyle = ink
-  ctx.fillText(title, center + 17, 50)
+  ctx.fillText(title, center + 17, 48)
 
-  // 시도 칩 — 차갑다 → 뜨겁다
-  const trail = data.trail.slice(-9)
-  const chip = 26
-  const gap = 6
-  const rowW = trail.length * chip + (trail.length - 1) * gap
-  let x = center - rowW / 2
-  for (const s of trail) {
-    ctx.fillStyle = colors[band(s).key]
-    ctx.fillRect(x, 84, chip, chip)
-    ctx.strokeStyle = line
-    ctx.lineWidth = 2
-    ctx.strokeRect(x, 84, chip, chip)
-    x += chip + gap
+  // 주인공 — 내 그림
+  const boxSize = 260
+  const boxX = center - boxSize / 2
+  const boxY = 74
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(boxX, boxY, boxSize, boxSize)
+  ctx.strokeStyle = line
+  ctx.lineWidth = 2
+  ctx.strokeRect(boxX, boxY, boxSize, boxSize)
+  if (data.thumb) {
+    try {
+      const img = await loadImage(data.thumb)
+      const scale = Math.min(boxSize / img.width, boxSize / img.height)
+      const w = img.width * scale
+      const h = img.height * scale
+      ctx.drawImage(img, center - w / 2, boxY + (boxSize - h) / 2, w, h)
+    } catch {
+      /* 그림을 못 불러오면 빈 캔버스로 둔다 */
+    }
   }
 
+  // 정답 단어 + 점수
+  const infoY = boxY + boxSize + 32
+  if (data.answer) {
+    ctx.fillStyle = muted
+    ctx.font = '700 12px Archivo, system-ui, sans-serif'
+    ctx.fillText('오늘의 단어', center - 62, infoY - 16)
+    ctx.fillStyle = ink
+    ctx.font = '900 26px Archivo, system-ui, sans-serif'
+    ctx.fillText(data.answer, center - 62, infoY + 12)
+  }
   ctx.fillStyle = muted
-  ctx.font = '700 11px Archivo, system-ui, sans-serif'
-  ctx.fillText(`${data.trail.length}번의 시도`, center, 132)
-
-  // 점수
+  ctx.font = '700 12px Archivo, system-ui, sans-serif'
+  ctx.fillText('유사도', center + 62, infoY - 16)
   ctx.fillStyle = bandColor
-  ctx.font = '900 76px Archivo, system-ui, sans-serif'
-  ctx.fillText(String(data.score), center, 220)
+  ctx.font = '900 34px Archivo, system-ui, sans-serif'
+  ctx.fillText(String(data.score), center + 62, infoY + 14)
 
   // 구분선 + 순위
   ctx.strokeStyle = line
   ctx.lineWidth = 2
   ctx.beginPath()
-  ctx.moveTo(28, 268)
-  ctx.lineTo(W - 28, 268)
+  ctx.moveTo(28, infoY + 34)
+  ctx.lineTo(W - 28, infoY + 34)
   ctx.stroke()
 
   ctx.fillStyle = ink
@@ -122,17 +140,17 @@ async function renderShareImage(data: ShareData): Promise<string> {
   ctx.fillText(
     `${data.total}명 중 ${data.rank}등 · 상위 ${topPercent(data.rank, data.total)}%`,
     center,
-    294,
+    infoY + 60,
   )
 
   ctx.fillStyle = muted
   ctx.font = '700 11px Archivo, system-ui, sans-serif'
-  ctx.fillText('D R A W M A N T L E . G A M E', center, 330)
+  ctx.fillText('D R A W M A N T L E . G A M E', center, infoY + 88)
 
   return c.toDataURL('image/png')
 }
 
-/** 시안 07 — 공유 카드 */
+/** 내 그림 자랑 카드 */
 export function ShareCard({ data }: { data: ShareData }) {
   const b = band(data.score)
   const [busy, setBusy] = useState(false)
@@ -165,7 +183,7 @@ export function ShareCard({ data }: { data: ShareData }) {
             await nav.share({
               files: [file],
               title: `그맨틀 #${data.round}`,
-              text: `그맨틀 #${data.round} · ${data.score}점 · ${data.total}명 중 ${data.rank}등`,
+              text: `그맨틀 #${data.round} · 내 그림 ${data.score}점 · ${data.total}명 중 ${data.rank}등`,
             })
             return
           }
@@ -195,8 +213,6 @@ export function ShareCard({ data }: { data: ShareData }) {
     }
   }, [data])
 
-  const trail = data.trail.slice(-9)
-
   return (
     <div className="w-full">
       <div className="border border-line bg-paper p-7 text-center shadow-block-sm">
@@ -209,25 +225,32 @@ export function ShareCard({ data }: { data: ShareData }) {
           <span className="font-exp text-[20px] font-black">그맨틀 #{data.round}</span>
         </div>
 
-        <div className="mt-5 flex flex-wrap justify-center gap-[6px]">
-          {trail.map((s, i) => (
-            <span
-              key={i}
-              className="h-[26px] w-[26px] border border-line"
-              style={{ background: `var(--${band(s).key})` }}
-              title={`${i + 1}번째 시도 · ${s}점`}
-            />
-          ))}
-        </div>
-        <div className="mt-2 text-[11px] font-bold text-muted">
-          {data.trail.length}번의 시도
+        <div className="mx-auto mt-5 aspect-square w-full max-w-[260px] border border-line bg-white">
+          {data.thumb ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={data.thumb} alt="내 그림" className="h-full w-full object-contain" />
+          ) : null}
         </div>
 
-        <div className="mt-5 font-exp text-[76px] font-black leading-[.9]" style={{ color: b.color }}>
-          {data.score}
+        <div className="mt-5 flex items-end justify-center gap-8">
+          {data.answer && (
+            <div>
+              <div className="text-[11px] font-bold text-muted">오늘의 단어</div>
+              <div className="font-exp text-[26px] font-black leading-tight">{data.answer}</div>
+            </div>
+          )}
+          <div>
+            <div className="text-[11px] font-bold text-muted">유사도</div>
+            <div
+              className="font-exp text-[34px] font-black leading-none"
+              style={{ color: b.color }}
+            >
+              {data.score}
+            </div>
+          </div>
         </div>
 
-        <div className="mt-3 border-t border-line pt-3 text-[14px] font-bold">
+        <div className="mt-4 border-t border-line pt-3 text-[14px] font-bold">
           {data.total}명 중 {data.rank}등 · 상위 {topPercent(data.rank, data.total)}%
         </div>
         <div className="mt-[14px] text-[11px] font-bold tracking-[2px] text-muted">DRAWMANTLE.GAME</div>
@@ -236,9 +259,11 @@ export function ShareCard({ data }: { data: ShareData }) {
       <Btn className="mt-[14px] w-full" size="md" onClick={save} disabled={busy}>
         {busy ? '만드는 중…' : '🖼️ 이미지로 저장'}
       </Btn>
-      <p className="mt-2 text-center text-[12px] text-muted" aria-live="polite">
-        {note ?? '정답 단어와 그림은 가려져요 — 안전하게 자랑'}
-      </p>
+      {note && (
+        <p className="mt-2 text-center text-[12px] text-muted" aria-live="polite">
+          {note}
+        </p>
+      )}
       {/* eslint-disable-next-line jsx-a11y/anchor-has-content */}
       <a ref={anchorRef} className="hidden" aria-hidden />
     </div>

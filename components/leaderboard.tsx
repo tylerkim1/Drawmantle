@@ -7,8 +7,67 @@ import { band } from '@/lib/band'
 import { cx } from '@/lib/cx'
 import { MEDALS, type Entry } from '@/lib/leaderboard'
 
+export type ReactHandler = (entry: Entry, type: 'like' | 'wow') => void
+
+/** 정답을 맞힌 사람 표시 */
+function SolvedBadge({ className }: { className?: string }) {
+  return (
+    <span
+      title="오늘의 단어를 맞혔어요"
+      className={cx(
+        'inline-flex flex-none items-center gap-[3px] bg-ink px-[6px] py-px text-[10px] font-extrabold text-card',
+        className,
+      )}
+    >
+      ✓ 맞힘
+    </span>
+  )
+}
+
+/** 👍/😲 반응 칩 — 자기 그림엔 못 누르고, 같은 반응은 1회만. */
+function ReactChips({
+  entry,
+  onReact,
+  className,
+}: {
+  entry: Entry
+  onReact?: ReactHandler
+  className?: string
+}) {
+  if (!entry.id) return null
+  const chips: { type: 'like' | 'wow'; emoji: string; count: number; pressed: boolean }[] = [
+    { type: 'like', emoji: '👍', count: entry.like ?? 0, pressed: !!entry.myLike },
+    { type: 'wow', emoji: '😲', count: entry.wow ?? 0, pressed: !!entry.myWow },
+  ]
+  return (
+    <div className={cx('flex gap-1', className)}>
+      {chips.map((chip) => {
+        const clickable = !!onReact && !entry.me && !chip.pressed
+        return (
+          <button
+            key={chip.type}
+            type="button"
+            disabled={!clickable}
+            onClick={() => onReact?.(entry, chip.type)}
+            aria-label={chip.type === 'like' ? '좋아요' : '놀라워요'}
+            className={cx(
+              'flex items-center gap-[3px] border px-[6px] py-px text-[11px] font-bold leading-[1.4]',
+              chip.pressed ? 'border-accent bg-hl text-accent' : 'border-line bg-card text-ink',
+              clickable ? 'cursor-pointer active:translate-y-px' : 'cursor-default',
+              !chip.pressed && !clickable && chip.count === 0 && 'opacity-50',
+            )}
+          >
+            {chip.emoji}
+            {chip.count > 0 && <span>{chip.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** 시상대 카드 — TOP 3 */
-export function PodiumRow({ entry }: { entry: Entry }) {
+export function PodiumRow({ entry, onReact }: { entry: Entry; onReact?: ReactHandler }) {
   const b = band(entry.score)
   return (
     <div
@@ -22,16 +81,18 @@ export function PodiumRow({ entry }: { entry: Entry }) {
       <div className="min-w-0 flex-1">
         <div
           className={cx(
-            'truncate text-[15px] font-extrabold',
+            'flex items-center gap-[6px] text-[15px] font-extrabold',
             entry.me && 'text-accent',
           )}
         >
-          {entry.nick}
-          {entry.me && <span className="ml-[6px] bg-accent px-[6px] py-px text-[10px] text-white">나</span>}
+          <span className="truncate">{entry.nick}</span>
+          {entry.me && <span className="flex-none bg-accent px-[6px] py-px text-[10px] text-white">나</span>}
+          {entry.solved && <SolvedBadge />}
         </div>
         {entry.attempt && (
           <div className="text-[11px] font-bold text-muted">{entry.attempt}번째 시도</div>
         )}
+        <ReactChips entry={entry} onReact={onReact} className="mt-1" />
       </div>
       <div className="font-exp text-[30px] font-black" style={{ color: b.color }}>
         {entry.score}
@@ -41,38 +102,45 @@ export function PodiumRow({ entry }: { entry: Entry }) {
 }
 
 /** 4위부터의 리스트 행 */
-export const ListRow = forwardRef<HTMLDivElement, { entry: Entry }>(function ListRow({ entry }, ref) {
-  const b = band(entry.score)
-  return (
-    <div
-      ref={ref}
-      className={cx(
-        'flex items-center gap-3 border px-3 py-[9px] scroll-mt-4',
-        entry.me ? 'border-accent bg-hl' : 'border-line',
-      )}
-    >
-      <div className="w-[34px] flex-none font-exp text-[15px] font-black text-muted">#{entry.rank}</div>
-      <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} className="h-[38px] w-[38px]" />
-      <div className="flex min-w-0 flex-1 items-center gap-[6px]">
-        <span className={cx('truncate text-[14px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
-          {entry.nick}
-        </span>
-        {entry.me && <span className="flex-none bg-accent px-[6px] py-px text-[10px] font-extrabold text-white">나</span>}
-        {entry.attempt && (
-          <span className="flex-none text-[11px] font-bold text-muted">· {entry.attempt}번째</span>
+export const ListRow = forwardRef<HTMLDivElement, { entry: Entry; onReact?: ReactHandler }>(
+  function ListRow({ entry, onReact }, ref) {
+    const b = band(entry.score)
+    return (
+      <div
+        ref={ref}
+        className={cx(
+          'flex items-center gap-3 border px-3 py-[9px] scroll-mt-4',
+          entry.me ? 'border-accent bg-hl' : 'border-line',
         )}
-      </div>
-      <div className="flex-none text-right">
-        <div className="font-exp text-[20px] font-black leading-none" style={{ color: b.color }}>
-          {entry.score}
+      >
+        <div className="w-[34px] flex-none font-exp text-[15px] font-black text-muted">#{entry.rank}</div>
+        <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} className="h-[38px] w-[38px]" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-[6px]">
+            <span className={cx('truncate text-[14px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
+              {entry.nick}
+            </span>
+            {entry.me && <span className="flex-none bg-accent px-[6px] py-px text-[10px] font-extrabold text-white">나</span>}
+            {entry.solved && <SolvedBadge />}
+            {entry.attempt && (
+              <span className="flex-none text-[11px] font-bold text-muted">· {entry.attempt}번째</span>
+            )}
+          </div>
+          <ReactChips entry={entry} onReact={onReact} className="mt-[3px]" />
+        </div>
+        <div className="flex-none text-right">
+          <div className="font-exp text-[20px] font-black leading-none" style={{ color: b.color }}>
+            {entry.score}
+          </div>
         </div>
       </div>
-    </div>
-  )
-})
+    )
+  },
+)
 
 /** 데스크톱 D·4 — 5열 갤러리 타일 */
-export const GridTile = forwardRef<HTMLDivElement, { entry: Entry }>(function GridTile({ entry }, ref) {
+export const GridTile = forwardRef<HTMLDivElement, { entry: Entry; onReact?: ReactHandler }>(
+  function GridTile({ entry, onReact }, ref) {
   const b = band(entry.score)
   return (
     <div
@@ -102,6 +170,10 @@ export const GridTile = forwardRef<HTMLDivElement, { entry: Entry }>(function Gr
         {entry.me ? ' 나' : ''}
       </div>
 
+      {entry.solved && <SolvedBadge className="absolute right-0 top-0" />}
+
+      <ReactChips entry={entry} onReact={onReact} className="absolute bottom-[26px] left-1" />
+
       <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-1 border-t border-line bg-card px-2 py-[3px]">
         <span className={cx('truncate text-[10px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
           {entry.nick}
@@ -113,7 +185,10 @@ export const GridTile = forwardRef<HTMLDivElement, { entry: Entry }>(function Gr
           {entry.score}
         </span>
       </div>
-      <span className="sr-only">{entry.score}점</span>
+      <span className="sr-only">
+        {entry.score}점{entry.solved ? ' · 맞힘' : ''}
+      </span>
     </div>
   )
-})
+  },
+)

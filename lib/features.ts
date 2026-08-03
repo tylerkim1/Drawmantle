@@ -50,6 +50,8 @@ export type ScoreResponse = {
 export type GuessRequest = {
   round: number
   word: string
+  /** 맞힌 사실을 리더보드에 기록하기 위한 브라우저별 ID */
+  playerId?: string
 }
 
 export type GuessResponse = {

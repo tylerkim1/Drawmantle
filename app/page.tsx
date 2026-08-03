@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import { HowToPlayButton } from '@/components/how-to-play'
 import { BtnLink, Shell } from '@/components/ui'
 import { band } from '@/lib/band'
 import { formatCountdown, formatHeaderDate, msUntilNextRound, todayRound } from '@/lib/rounds'
@@ -33,9 +34,12 @@ export default function LandingPage() {
       <div className="flex flex-1 flex-col p-7 lg:p-[52px] lg:pr-10">
         <div className="flex items-center justify-between">
           <div className="font-exp text-[22px] font-black tracking-[-.5px]">그맨틀</div>
-          <span className="text-[11px] font-bold tracking-[2px] text-muted">
-            {formatHeaderDate(today)}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] font-bold tracking-[2px] text-muted">
+              {formatHeaderDate(today)}
+            </span>
+            <HowToPlayButton />
+          </div>
         </div>
 
         <div className="mt-11 lg:mt-auto">

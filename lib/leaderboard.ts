@@ -6,6 +6,8 @@
 
 export type Entry = {
   rank: number
+  /** 반응 대상 지목용 공개 ID */
+  id: string
   nick: string
   score: number
   d: string
@@ -16,6 +18,13 @@ export type Entry = {
   hidden?: boolean
   /** 최고점 그림이 몇 번째 시도였는지 */
   attempt?: number
+  /** 오늘의 단어를 맞힌 사람인지 */
+  solved?: boolean
+  like?: number
+  wow?: number
+  /** 내가 이미 누른 반응 */
+  myLike?: boolean
+  myWow?: boolean
 }
 
 export const NICK_ADJ = [

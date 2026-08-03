@@ -7,6 +7,8 @@
  * 저장 없이 안전하게 빈 결과를 돌려준다 — 로컬 개발에서 Redis 없이도 앱이 돈다.
  */
 
+import { createHash } from 'node:crypto'
+
 import { Redis } from '@upstash/redis'
 
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
@@ -17,18 +19,44 @@ const zKey = (round: number) => `lb:${round}`
 const nickKey = (round: number) => `lb:${round}:nick`
 const thumbKey = (round: number) => `lb:${round}:thumb`
 const attKey = (round: number) => `lb:${round}:att`
+const solvedKey = (round: number) => `lb:${round}:solved`
+const reactCountKey = (round: number) => `lb:${round}:rc`
+const reactVoterKey = (round: number, voterPub: string) => `lb:${round}:rv:${voterPub}`
+
+export type ReactionType = 'like' | 'wow'
+export const REACTION_TYPES: ReactionType[] = ['like', 'wow']
+
+/**
+ * playerId 는 점수 제출·닉네임 변경에 쓰이는 비밀값이므로 절대 노출하지 않는다.
+ * 리더보드에는 반응(좋아요) 대상 지목용으로 짧은 해시만 내려보낸다.
+ */
+export function publicId(playerId: string): string {
+  return createHash('sha256').update(playerId).digest('hex').slice(0, 12)
+}
 
 export type LbEntry = {
   rank: number
+  /** 반응 대상 지목용 공개 ID (playerId 해시) */
+  id: string
   nick: string
   score: number
   me: boolean
   thumb?: string
   /** 최고점 그림이 몇 번째 시도였는지 */
   attempt?: number
+  /** 이 사람이 오늘의 단어를 맞혔는지 */
+  solved?: boolean
+  like?: number
+  wow?: number
 }
 export type LbMe = { rank: number; score: number; nick: string; attempt?: number }
-export type Leaderboard = { total: number; entries: LbEntry[]; me: LbMe | null }
+export type Leaderboard = {
+  total: number
+  entries: LbEntry[]
+  me: LbMe | null
+  /** 보는 사람이 이미 누른 반응 — "targetId:type" 목록 */
+  myReactions?: string[]
+}
 
 export const isConfigured = redis !== null
 
@@ -71,6 +99,44 @@ export async function submitScore(
   return { rank: (rank ?? 0) + 1, total: total || 1 }
 }
 
+/** 정답을 맞힌 사실을 기록한다 — 리더보드의 "맞힘 ✓" 표시용. */
+export async function markSolved(round: number, playerId: string): Promise<void> {
+  if (!redis) return
+  await redis.hset(solvedKey(round), { [playerId]: 1 })
+}
+
+/**
+ * 그림에 반응 남기기. 대상은 공개 ID(해시)로 지목하고, 한 사람이 같은 그림에
+ * 같은 반응을 두 번 누를 수 없다(HSETNX). 자기 그림에는 반응할 수 없다.
+ */
+export async function react(
+  round: number,
+  voterPlayerId: string,
+  targetId: string,
+  type: ReactionType,
+): Promise<{ ok: boolean; like: number; wow: number }> {
+  if (!redis) return { ok: false, like: 0, wow: 0 }
+
+  const voterPub = publicId(voterPlayerId)
+  if (voterPub === targetId) return { ok: false, like: 0, wow: 0 }
+
+  const isNew = await redis.hsetnx(reactVoterKey(round, voterPub), `${targetId}:${type}`, 1)
+  if (isNew) {
+    await redis.hincrby(reactCountKey(round), `${targetId}:${type}`, 1)
+  }
+
+  const counts = await redis.hmget(reactCountKey(round), `${targetId}:like`, `${targetId}:wow`)
+  const at = (raw: unknown, index: number, field: string): number => {
+    const value = Array.isArray(raw) ? raw[index] : (raw as Record<string, unknown> | null)?.[field]
+    return value != null ? Number(value) : 0
+  }
+  return {
+    ok: true,
+    like: at(counts, 0, `${targetId}:like`),
+    wow: at(counts, 1, `${targetId}:wow`),
+  }
+}
+
 /** 결과 페이지용 — 상위 목록 + 총원 + 내 순위. withThumbs 는 정답을 맞힌 뒤에만
  * 켜서 남의 진짜 그림을 함께 내려준다(정답 유출 방지). */
 export async function getLeaderboard(
@@ -100,6 +166,7 @@ export async function getLeaderboard(
     members.push(member)
     entries.push({
       rank: i / 2 + 1,
+      id: publicId(member),
       nick: nickOf(member),
       score: Number(raw[i + 1]),
       me: !!playerId && member === playerId,
@@ -107,21 +174,38 @@ export async function getLeaderboard(
   }
 
   // 표시되는 항목의 부가 정보만 골라 가져온다(전체 hgetall 대신 hmget → 가벼운 응답).
-  // 시도 횟수는 항상, 썸네일은 정답을 맞힌 뒤에만.
+  // 시도 횟수·맞힘·반응 수는 항상, 썸네일은 정답을 맞힌 뒤에만.
   const pick = (raw: unknown, index: number, member: string): unknown =>
     Array.isArray(raw) ? raw[index] : (raw as Record<string, unknown> | null)?.[member]
 
+  let myReactions: string[] | undefined
   if (members.length) {
-    const [rawThumbs, rawAtts] = await Promise.all([
+    const reactFields = entries.flatMap((e) => [`${e.id}:like`, `${e.id}:wow`])
+    const [rawThumbs, rawAtts, rawSolved, rawReacts, rawMine] = await Promise.all([
       opts.withThumbs ? redis.hmget(thumbKey(round), ...members) : Promise.resolve(null),
       redis.hmget(attKey(round), ...members),
+      redis.hmget(solvedKey(round), ...members),
+      redis.hmget(reactCountKey(round), ...reactFields),
+      playerId
+        ? (redis.hgetall(reactVoterKey(round, publicId(playerId))) as Promise<Record<
+            string,
+            unknown
+          > | null>)
+        : Promise.resolve(null),
     ])
     for (let i = 0; i < entries.length; i++) {
       const thumb = pick(rawThumbs, i, members[i])
       if (thumb != null) entries[i].thumb = String(thumb)
       const att = pick(rawAtts, i, members[i])
       if (att != null && Number(att) > 0) entries[i].attempt = Number(att)
+      const solved = pick(rawSolved, i, members[i])
+      if (solved != null) entries[i].solved = true
+      const like = pick(rawReacts, i * 2, `${entries[i].id}:like`)
+      const wow = pick(rawReacts, i * 2 + 1, `${entries[i].id}:wow`)
+      if (like != null) entries[i].like = Number(like)
+      if (wow != null) entries[i].wow = Number(wow)
     }
+    if (rawMine) myReactions = Object.keys(rawMine)
   }
 
   let me: LbMe | null = null
@@ -146,5 +230,5 @@ export async function getLeaderboard(
     }
   }
 
-  return { total: total || 0, entries, me }
+  return { total: total || 0, entries, me, myReactions }
 }
