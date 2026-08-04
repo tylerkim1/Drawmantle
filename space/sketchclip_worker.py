@@ -52,8 +52,12 @@ MAX_IMAGE_BYTES = 1_000_000
 
 # 임베딩 유사도 → 1~100점 매핑 구간. 코사인 유사도는 좁은 대역에 몰려 있어서
 # 이 두 값으로 화면 점수의 체감 난이도가 정해진다.
-SIM_FLOOR = float(os.environ.get("DRAWMANTLE_SIM_FLOOR", 0.18))
-SIM_CEIL = float(os.environ.get("DRAWMANTLE_SIM_CEIL", 0.34))
+#
+# 실측(2026-08-04, 동그라미 그림 기준): 전혀 다른 단어 0.237~0.248,
+# 엉성하지만 맞는 단어 0.275, 또렷하게 맞는 단어 0.308.
+# 그래서 0.23~0.32 로 잡으면 무관 10점 안팎 · 엉성한 정답 50점 · 또렷한 정답 87점이 된다.
+SIM_FLOOR = float(os.environ.get("DRAWMANTLE_SIM_FLOOR", 0.23))
+SIM_CEIL = float(os.environ.get("DRAWMANTLE_SIM_CEIL", 0.32))
 
 CLIP_MEAN = np.asarray((0.48145466, 0.4578275, 0.40821073), dtype=np.float32)
 CLIP_STD = np.asarray((0.26862954, 0.26130258, 0.27577711), dtype=np.float32)
