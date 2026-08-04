@@ -54,5 +54,5 @@ jobs:
 
           START=$(date +%s)
           RESULT=$(curl -sS -m 180 -N "$SPACE/gradio_api/call/score/$EVENT" \
-            | grep -m1 -o '"score":[0-9]*' || true)
+            | grep -m1 -oE '"score": *[0-9]+' || true)
           echo "gpu warm: ${RESULT:-결과 없음} ($(( $(date +%s) - START ))s)"
