@@ -68,18 +68,28 @@ export default function LandingPage() {
         <div className="mt-auto pt-6 lg:mt-7 lg:pt-0">
           {played ? <ResumeBlock solved={solved} best={state.best} rank={state.bestRank} total={state.total} /> : null}
 
-          <div className="lg:flex lg:items-center lg:gap-4">
-            <BtnLink href={solved ? '/result' : '/play'} className="block w-full lg:w-auto lg:px-9">
-              {played ? (solved ? '오늘 결과 보기' : '이어서 그리기') : '오늘의 그림 그리기'}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+            <BtnLink
+              href={solved ? '/result' : '/play'}
+              className="flex w-full flex-col items-start gap-[2px] py-4 lg:w-auto lg:px-8"
+            >
+              <span>{played ? (solved ? '오늘 결과 보기' : '이어서 그리기') : '오늘의 그림 그리기'}</span>
+              <span className="text-[12px] font-bold opacity-80">힌트와 함께 · 매일의 리더보드</span>
             </BtnLink>
-            <div className="mt-4 flex items-center justify-between lg:mt-0 lg:gap-5">
-              <Link href="/rank" className="text-[13px] font-bold lg:text-[14px]">
-                🏅 랭크 모드 →
-              </Link>
-              <Link href="/archive" className="text-[13px] font-bold lg:text-[14px]">
-                지난 회차 →
-              </Link>
-            </div>
+            <BtnLink
+              href="/rank"
+              variant="dark"
+              className="flex w-full flex-col items-start gap-[2px] py-4 lg:w-auto lg:px-8"
+            >
+              <span>🏅 랭크 모드</span>
+              <span className="text-[12px] font-bold opacity-80">힌트 없이 · 티어 겨루기</span>
+            </BtnLink>
+          </div>
+
+          <div className="mt-4 flex items-center gap-5">
+            <Link href="/archive" className="text-[13px] font-bold lg:text-[14px]">
+              지난 회차 →
+            </Link>
           </div>
 
           {nick && (

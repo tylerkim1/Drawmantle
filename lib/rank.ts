@@ -25,16 +25,29 @@ export function dailyPerformance(input: {
 /** 이 횟수 안에 맞히면 효율 점수가 남는다. 그 이상은 효율 0. */
 export const EFFICIENT_ATTEMPTS = 30
 
-/** 레이팅이 하루 성적 쪽으로 움직이는 비율. 클수록 최근 성적에 민감하다. */
-export const RATING_STEP = 0.35
+/**
+ * 레이팅은 **최근 RECENT_WINDOW 판 중 잘한 COUNTED_BEST 판의 평균**이다.
+ *
+ * - 총합이 아니므로 매일 참여만으로는 오르지 않는다.
+ * - 못한 날 몇 판은 빠지므로 하루 망쳤다고 티어가 무너지지 않는다.
+ * - 최근 판만 보므로 예전에 잘했던 기록으로 계속 버틸 수 없다.
+ */
+export const RECENT_WINDOW = 10
+export const COUNTED_BEST = 5
 
 /** 티어가 확정되기 전 필요한 판 수 — 그 전까지는 "배치 중". */
 export const PLACEMENT_ROUNDS = 3
 
-/** 새 레이팅 = 지금 레이팅에서 오늘 성적 쪽으로 한 걸음. */
-export function nextRating(current: number, performance: number): number {
-  const moved = current + (performance - current) * RATING_STEP
-  return Math.max(0, Math.min(100, Math.round(moved * 10) / 10))
+/** 회차별 성적에서 레이팅을 계산한다. (회차 번호, 성적) 목록을 받는다. */
+export function ratingFrom(history: { round: number; performance: number }[]): number {
+  if (history.length === 0) return 0
+  const recent = [...history].sort((a, b) => b.round - a.round).slice(0, RECENT_WINDOW)
+  const counted = recent
+    .map((h) => h.performance)
+    .sort((a, b) => b - a)
+    .slice(0, Math.min(COUNTED_BEST, recent.length))
+  const sum = counted.reduce((acc, value) => acc + value, 0)
+  return Math.max(0, Math.min(100, Math.round((sum / counted.length) * 10) / 10))
 }
 
 export type Tier = {

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 
 import { Redis } from '@upstash/redis'
 
-import { PLACEMENT_ROUNDS, dailyPerformance, nextRating, weekOf } from '@/lib/rank'
+import { PLACEMENT_ROUNDS, dailyPerformance, ratingFrom, weekOf } from '@/lib/rank'
 
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
@@ -30,8 +30,8 @@ const galleryKey = (round: number, playerId: string) => `lb:${round}:g:${playerI
    같은 회차를 다시 계산할 때는 그 걸음을 되돌린 뒤 다시 밟으므로, 몇 번을
    갱신해도 결과가 같다.
    ──────────────────────────────────────────────────────────── */
-const rankDayKey = (round: number) => `rk:day:${round}`
-const rankBeforeKey = (round: number) => `rk:before:${round}`
+/** 플레이어별 회차 성적 { 회차: 성적 } — 레이팅은 여기서 매번 다시 계산한다. */
+const rankPerfKey = (playerId: string) => `rk:perf:${playerId}`
 const rankRatingKey = () => `rk:rating`
 const rankRoundsKey = () => `rk:rounds`
 const rankZKey = () => `rk:total`
@@ -188,9 +188,8 @@ export type RankRow = {
 export type RankBoard = { entries: RankRow[]; me: RankRow | null }
 
 /**
- * 랭크 모드 한 회차의 성적을 레이팅에 반영한다.
- * 같은 회차를 다시 계산하면 그때 밟았던 걸음을 되돌리고 다시 밟으므로
- * (제출할 때마다 불러도) 결과가 한 번 계산한 것과 같다.
+ * 랭크 모드 한 회차의 성적을 기록하고 레이팅을 다시 계산한다.
+ * 회차별 성적을 덮어쓰고 전체에서 다시 계산하므로 몇 번을 불러도 결과가 같다.
  */
 export async function updateRank(
   round: number,
@@ -201,31 +200,22 @@ export async function updateRank(
   if (!redis) return null
 
   const performance = dailyPerformance(input)
-  const [savedPerf, savedBefore] = await Promise.all([
-    redis.hget(rankDayKey(round), playerId),
-    redis.hget(rankBeforeKey(round), playerId),
-  ])
-  if (savedPerf != null && Number(savedPerf) === performance) return null
+  const saved = await redis.hget(rankPerfKey(playerId), String(round))
+  if (saved != null && Number(saved) === performance) return null
 
-  // 이 회차를 처음 반영하는 거라면 지금 레이팅이 곧 "이전 값"이다.
-  let before: number
-  if (savedBefore != null) {
-    before = Number(savedBefore)
-  } else {
-    const current = await redis.hget(rankRatingKey(), playerId)
-    before = current != null ? Number(current) : 0
-    await redis.hset(rankBeforeKey(round), { [playerId]: before })
-  }
+  await redis.hset(rankPerfKey(playerId), { [round]: performance })
 
-  const rating = nextRating(before, performance)
-  const rounds =
-    savedPerf == null
-      ? Number(await redis.hincrby(rankRoundsKey(), playerId, 1))
-      : Number(await redis.hget(rankRoundsKey(), playerId)) || 1
+  const raw = (await redis.hgetall(rankPerfKey(playerId))) as Record<string, unknown> | null
+  const history = Object.entries(raw ?? {}).map(([key, value]) => ({
+    round: Number(key),
+    performance: Number(value) || 0,
+  }))
+  const rating = ratingFrom(history)
+  const rounds = history.length
 
   await Promise.all([
-    redis.hset(rankDayKey(round), { [playerId]: performance }),
     redis.hset(rankRatingKey(), { [playerId]: rating }),
+    redis.hset(rankRoundsKey(), { [playerId]: rounds }),
     redis.hset(rankNickKey(), { [playerId]: nick }),
     // 배치가 끝난 사람만 랭킹 표에 올린다.
     rounds >= PLACEMENT_ROUNDS

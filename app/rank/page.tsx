@@ -6,7 +6,15 @@ import { useEffect, useState } from 'react'
 import { BtnLink, Shell } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { RankBoard, RankRow } from '@/lib/leaderboard-store'
-import { PLACEMENT_ROUNDS, nextTier, tierOf, weekOf, weekRange } from '@/lib/rank'
+import {
+  COUNTED_BEST,
+  PLACEMENT_ROUNDS,
+  RECENT_WINDOW,
+  nextTier,
+  tierOf,
+  weekOf,
+  weekRange,
+} from '@/lib/rank'
 import { todayRound } from '@/lib/rounds'
 import { getPlayerId, useRoundState } from '@/lib/store'
 
@@ -117,8 +125,9 @@ export default function RankPage() {
         <div className="text-[11px] font-extrabold tracking-[2px] text-muted">랭크 규칙</div>
         <p className="pretty mt-2 text-[13px] leading-[1.55] text-muted">
           랭크 모드는 <b className="text-ink">힌트가 없고</b> 일반 모드와 다른 단어로 진행돼요.
-          하루 성적(0~100)은 맞혔는지, 유사도가 얼마나 높은지, 몇 번 만에 맞혔는지로 정해지고,
-          레이팅은 그 성적 쪽으로 조금씩 움직여요. <b className="text-ink">잘한 날은 오르고 못한 날은 내려가요.</b>
+          하루 성적(0~100)은 맞혔는지, 유사도가 얼마나 높은지, 몇 번 만에 맞혔는지로 정해져요.
+          레이팅은 <b className="text-ink">최근 {RECENT_WINDOW}판 중 잘한 {COUNTED_BEST}판의 평균</b>이라,
+          하루 망쳐도 무너지지 않지만 매일 참여만으로도 오르지 않아요.
         </p>
       </div>
     </Shell>
