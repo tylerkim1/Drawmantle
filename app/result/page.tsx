@@ -71,8 +71,8 @@ function ResultInner() {
       like?: number
       wow?: number
     }): Entry => {
-      // 내 그림은 로컬 캔버스 썸네일을 쓰고, 남의 그림은 공개 후에만 보인다.
-      const thumb = e.me ? state.thumb : e.thumb
+      // 내 그림도 남들과 같은 기준 — 마지막에 그린 그림을 건다(예전 기록은 최고점 그림).
+      const thumb = e.me ? (state.lastThumb ?? state.thumb) : e.thumb
       const id = e.id ?? ''
       return {
         rank: e.rank,
@@ -97,12 +97,12 @@ function ResultInner() {
       list.push(toEntry({ ...lb.me, me: true }))
     }
     return list
-  }, [lb, nick, state.thumb, state.solved])
+  }, [lb, nick, state.thumb, state.lastThumb, state.solved])
 
   // 그림을 누르면 그 사람의 이번 회차 그림 전체를 본다.
-  const [gallery, setGallery] = useState<{ id: string; nick: string } | null>(null)
+  const [gallery, setGallery] = useState<{ id: string; nick: string; me: boolean } | null>(null)
   const openGallery = (entry: Entry) => {
-    if (entry.id) setGallery({ id: entry.id, nick: entry.nick })
+    if (entry.id) setGallery({ id: entry.id, nick: entry.nick, me: entry.me })
   }
 
   /* ── 반응(👍/😲) — 낙관적 갱신 후 서버 기록 ─────────────── */
@@ -324,7 +324,7 @@ function ResultInner() {
                     score: state.best,
                     rank: myRank,
                     total,
-                    thumb: state.thumb,
+                    thumb: state.lastThumb ?? state.thumb,
                     answer: answer ?? undefined,
                   }}
                 />
@@ -358,6 +358,13 @@ function ResultInner() {
           round={round}
           targetId={gallery.id}
           nick={gallery.nick}
+          fallback={
+            gallery.me
+              ? state.history
+                  .filter((h) => h.thumb)
+                  .map((h) => ({ thumb: h.thumb as string, score: h.score }))
+              : undefined
+          }
           onClose={() => setGallery(null)}
         />
       )}

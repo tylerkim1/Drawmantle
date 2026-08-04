@@ -11,11 +11,14 @@ export function GalleryDialog({
   round,
   targetId,
   nick,
+  fallback,
   onClose,
 }: {
   round: number
   targetId: string
   nick: string
+  /** 서버 기록이 없을 때 대신 보여줄 그림들 (내 그림은 로컬에 남아 있다) */
+  fallback?: { thumb: string; score: number }[]
   onClose: () => void
 }) {
   const [data, setData] = useState<Gallery | null>(null)
@@ -46,7 +49,9 @@ export function GalleryDialog({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const drawings = data?.drawings ?? []
+  const fromServer = data?.drawings ?? []
+  const drawings = fromServer.length > 0 ? fromServer : (fallback ?? [])
+  const loading = !data && !failed && drawings.length === 0
 
   return (
     <div
@@ -78,12 +83,11 @@ export function GalleryDialog({
           </button>
         </div>
 
-        {!data && !failed && (
-          <div className="py-12 text-center text-[14px] text-muted">불러오는 중…</div>
-        )}
-        {failed && <div className="py-12 text-center text-[14px] text-muted">불러오지 못했어요</div>}
-        {data && drawings.length === 0 && (
-          <div className="py-12 text-center text-[14px] text-muted">아직 남은 그림이 없어요</div>
+        {loading && <div className="py-12 text-center text-[14px] text-muted">불러오는 중…</div>}
+        {!loading && drawings.length === 0 && (
+          <div className="py-12 text-center text-[14px] text-muted">
+            {failed ? '불러오지 못했어요' : '남아 있는 그림이 없어요'}
+          </div>
         )}
 
         {drawings.length > 0 && (

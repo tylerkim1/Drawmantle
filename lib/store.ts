@@ -18,6 +18,8 @@ export type RoundState = {
   solved: boolean
   /** 최고점 그림의 썸네일 dataURL */
   thumb?: string
+  /** 마지막으로 제출한 그림 — 리더보드 대표 그림 */
+  lastThumb?: string
   /** 열어본 단어 힌트 인덱스(1 = 글자 수) — 연 것만 계속 보인다. */
   hintsOpened?: number[]
   /** 이 회차에 사용한 단어 맞히기 횟수 (하루 GUESS_LIMIT회 제한) */
@@ -186,5 +188,7 @@ export function applyAttempt(
     // 시도마다 그림을 남겨 "이번 회차 내 그림들"을 볼 수 있게 한다.
     history: [...prev.history, { ...result, at: Date.now(), thumb }],
     thumb: isBest && thumb ? thumb : prev.thumb,
+    // 리더보드에 걸리는 대표 그림은 마지막에 그린 그림이다.
+    lastThumb: thumb ?? prev.lastThumb,
   }
 }
