@@ -9,8 +9,9 @@
  * 무효가 되고 모두가 새 규칙에서 다시 시작한다.
  * - 1: 최초 (힌트 전혀 없음)
  * - 2: 카테고리 공개
+ * - 3: 단어 풀을 누구나 아는 단어로 교체
  */
-export const RANK_EPOCH = 2
+export const RANK_EPOCH = 3
 
 /** 하루 성적 0~100. 못 맞히면 0~40, 맞히면 60~100 구간에 놓인다. */
 export function dailyPerformance(input: {
