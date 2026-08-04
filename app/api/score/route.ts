@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 
 import type { ScoreRequest, ScoreResponse } from '@/lib/features'
 import { submitRankAttempt, submitScore, updateRank } from '@/lib/leaderboard-store'
-import { visionScore } from '@/lib/vision-score'
+import { GpuBusyError, visionScore } from '@/lib/vision-score'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -70,6 +70,10 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
 
     return NextResponse.json({ ...modelResult, rank, total })
   } catch (error) {
+    if (error instanceof GpuBusyError) {
+      console.warn('scoring skipped — ZeroGPU queue full')
+      return NextResponse.json({ error: 'gpu busy' }, { status: 429 })
+    }
     console.error('vision scoring failed', error)
     return NextResponse.json({ error: 'vision model unavailable' }, { status: 503 })
   }

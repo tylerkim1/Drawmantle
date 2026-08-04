@@ -109,6 +109,11 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
           mode,
         }),
       })
+      if (res.status === 429) {
+        setError('지금 채점 대기열이 밀려 있어요. 잠시 후 다시 제출해 주세요.')
+        setPhase('draw')
+        return
+      }
       if (!res.ok) throw new Error(`score ${res.status}`)
       const data = (await res.json()) as ScoreResponse
 

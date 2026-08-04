@@ -16,8 +16,22 @@ const INFERENCE_TIMEOUT_MS = 30_000
 // Python worker for development.
 const REMOTE_ENDPOINT = process.env.SKETCHCLIP_ENDPOINT
 const REMOTE_SECRET = process.env.SKETCHCLIP_SECRET
-// Cold starts on a free Space can take up to ~40s to load torch + weights.
-const REMOTE_TIMEOUT_MS = 60_000
+/**
+ * Hugging Face 액세스 토큰(선택). ZeroGPU 는 익명 호출을 대기열 맨 뒤로 돌리고
+ * "No GPU was available after 60s" 로 끊어버린다. 토큰을 붙이면 그 계정 우선순위로
+ * 처리돼 대기가 크게 줄어든다.
+ */
+const HF_TOKEN = process.env.HF_TOKEN
+// ZeroGPU 가 자체적으로 60초까지 기다리므로 그보다 넉넉히 잡는다.
+const REMOTE_TIMEOUT_MS = 150_000
+
+/** GPU 대기열에 밀려 실패한 경우 — 잠시 후 다시 시도하면 되는 상황이다. */
+export class GpuBusyError extends Error {
+  constructor() {
+    super('SketchCLIP GPU queue is full')
+    this.name = 'GpuBusyError'
+  }
+}
 
 type SketchClipResult = {
   score: number
@@ -230,9 +244,12 @@ async function remoteScore(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
   try {
+    const auth: Record<string, string> = HF_TOKEN
+      ? { authorization: `Bearer ${HF_TOKEN}` }
+      : {}
     const started = await fetch(`${base}/gradio_api/call/score`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...auth },
       body: JSON.stringify({
         data: [image, JSON.stringify(candidates), target, REMOTE_SECRET ?? ''],
       }),
@@ -246,6 +263,7 @@ async function remoteScore(
     if (!eventId) throw new Error('SketchCLIP call returned no event_id')
 
     const stream = await fetch(`${base}/gradio_api/call/score/${eventId}`, {
+      headers: auth,
       signal: controller.signal,
     })
     if (!stream.ok) throw new Error(`SketchCLIP stream ${stream.status}`)
@@ -255,7 +273,10 @@ async function remoteScore(
       throw new Error('SketchCLIP returned an unexpected payload')
     }
     if ('error' in payload) {
-      throw new Error(`SketchCLIP error: ${(payload as { error: string }).error}`)
+      const message = String((payload as { error: string }).error)
+      // ZeroGPU 대기열이 밀렸을 때 — 모델 문제가 아니라 잠시 후면 되는 상황.
+      if (/no gpu was available/i.test(message)) throw new GpuBusyError()
+      throw new Error(`SketchCLIP error: ${message}`)
     }
     return payload as SketchClipResult
   } finally {

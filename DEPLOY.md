@@ -63,6 +63,10 @@ The Space is the self-contained [`space/`](space/) folder: a Gradio app
 2. **Project → Settings → Environment Variables** (see `.env.example`):
    - `SKETCHCLIP_ENDPOINT` = `https://<user>-<space-name>.hf.space` (no trailing slash)
    - `SKETCHCLIP_SECRET` = the same value as the Space's `SCORE_SHARED_SECRET`
+   - `HF_TOKEN` = a Hugging Face access token (read scope). Optional but strongly
+     recommended: ZeroGPU puts anonymous calls at the back of the queue and gives
+     up with "No GPU was available after 60s", while an authenticated call is
+     served with that account's priority.
 3. Deploy. `/api/score` now calls the Space.
 
 ## 3. Site address

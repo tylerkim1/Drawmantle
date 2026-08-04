@@ -34,6 +34,20 @@ const TIPS = [
 export function LoadingPanel({ round, attempt }: { round: number; attempt: number }) {
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)])
 
+  // 무료 GPU 는 대기열이 밀리면 한참 걸린다. 멈춘 게 아니라는 걸 보여준다.
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setElapsed((s) => s + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  const note =
+    elapsed >= 30
+      ? '무료 GPU 대기열이 밀리는 중이에요. 조금만 더 기다려 주세요.'
+      : elapsed >= 10
+        ? 'GPU 순서를 기다리는 중이에요.'
+        : '첫 실행은 모델 준비로 조금 더 걸릴 수 있어요.'
+
   return (
     <div className="flex h-full flex-1 flex-col">
       <PanelHead round={round} right={`${attempt}번째 시도`} />
@@ -57,11 +71,14 @@ export function LoadingPanel({ round, attempt }: { round: number; attempt: numbe
         </div>
 
         <div className="mt-9 font-exp text-[24px] font-extrabold">유사도 계산 중</div>
-        <p className="pretty mt-[10px] max-w-[240px] text-[14px] leading-[1.5] text-muted">
+        <p className="pretty mt-[10px] max-w-[250px] text-[14px] leading-[1.5] text-muted">
           AI가 당신의 걸작을 골똘히 들여다보는 중…
           <br />
-          <span className="text-[12px]">첫 실행은 모델 준비로 조금 더 걸릴 수 있어요.</span>
+          <span className="text-[12px]">{note}</span>
         </p>
+        <div className="mt-2 font-exp text-[13px] font-black tabular-nums text-muted">
+          {elapsed}초 경과
+        </div>
 
         <div className="mt-7 h-2 w-[200px] overflow-hidden border border-line bg-field">
           <div className="h-full w-2/3 animate-dm-fill bg-accent" />
