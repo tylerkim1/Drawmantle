@@ -148,8 +148,18 @@ function MyTier({ row }: { row: RankRow }) {
         <div className="flex items-center gap-3">
           <span className="text-[34px] leading-none">{tier.icon}</span>
           <div>
-            <div className="font-exp text-[26px] font-black leading-none" style={{ color: tier.color }}>
-              {row.placing ? '배치 중' : tier.name}
+            <div className="flex items-baseline gap-[6px]">
+              {row.placing && (
+                <span className="border border-line px-[5px] py-px text-[10px] font-extrabold text-muted">
+                  잠정
+                </span>
+              )}
+              <span
+                className="font-exp text-[26px] font-black leading-none"
+                style={{ color: tier.color }}
+              >
+                {tier.name}
+              </span>
             </div>
             <div className="mt-1 text-[12px] font-bold text-muted">{row.rounds}판 참여</div>
           </div>
@@ -166,7 +176,7 @@ function MyTier({ row }: { row: RankRow }) {
       </div>
       <div className="mt-1 text-[12px] font-bold text-muted">
         {row.placing
-          ? `${PLACEMENT_ROUNDS}판을 채우면 티어가 정해져요 (${row.rounds}/${PLACEMENT_ROUNDS})`
+          ? `한 판 성적으로 낸 잠정 티어예요 · ${PLACEMENT_ROUNDS}판을 채우면 확정되고 랭킹에 올라가요 (${row.rounds}/${PLACEMENT_ROUNDS})`
           : next
             ? `${next.tier.name}까지 ${next.remaining}`
             : '최고 티어예요'}
