@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { NICK_ADJ, NICK_ANI } from './leaderboard'
+import { RANK_EPOCH } from './rank'
 
 export type Attempt = { score: number; rank: number; total: number; at: number; thumb?: string }
 
@@ -28,10 +29,13 @@ export type RoundState = {
 
 const NS = 'drawmantle:v1'
 
-/** 랭크 모드는 기록을 완전히 따로 둔다 — 단어도 리더보드도 다르기 때문. */
+/**
+ * 랭크 모드는 기록을 완전히 따로 둔다 — 단어도 리더보드도 다르기 때문.
+ * 키에 RANK_EPOCH 가 들어가 있어, 규칙이 바뀌면 이전 랭크 기록은 무효가 된다.
+ */
 export type Mode = 'normal' | 'rank'
 const key = (round: number, mode: Mode = 'normal') =>
-  mode === 'rank' ? `${NS}:rank:${round}` : `${NS}:round:${round}`
+  mode === 'rank' ? `${NS}:rank${RANK_EPOCH}:${round}` : `${NS}:round:${round}`
 
 export function emptyRound(round: number): RoundState {
   return { round, attempts: 0, best: 0, bestRank: 0, total: 0, history: [], solved: false }

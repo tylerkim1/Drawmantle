@@ -6,6 +6,7 @@ import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
+import { rankCategoryForRound } from '@/lib/rank-words'
 import { GUESS_LIMIT, formatCountdown, hintsForRound, msUntilNextRound } from '@/lib/rounds'
 
 /* ── 패널 공통 껍데기 ───────────────────────────────────────────
@@ -188,26 +189,32 @@ export function HintList({
   round,
   opened,
   onOpen,
+  categoryOnly = false,
 }: {
   round: number
   opened: number[]
   onOpen: (index: number) => void
+  /** 랭크 모드 — 카테고리만 주고 나머지 힌트는 없다. */
+  categoryOnly?: boolean
 }) {
   const hints = hintsForRound(round)
-  const optional = [
-    { index: 1, name: '글자 수', value: `${hints.length}글자` },
-    { index: 2, name: '초성', value: hints.chosung },
-  ]
+  const category = categoryOnly ? rankCategoryForRound(round) : hints.category
+  const optional = categoryOnly
+    ? []
+    : [
+        { index: 1, name: '글자 수', value: `${hints.length}글자` },
+        { index: 2, name: '초성', value: hints.chosung },
+      ]
 
   return (
     <div className="mt-6 border-t border-line pt-4">
       <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
-        힌트 — 원할 때만 열어보세요
+        {categoryOnly ? '힌트 — 카테고리만' : '힌트 — 원할 때만 열어보세요'}
       </div>
       <div className="mt-2 flex flex-col gap-[6px]">
         <div className="flex items-center justify-between border border-line bg-field px-3 py-[9px] text-[13px] font-bold">
           <span className="text-muted">카테고리</span>
-          <span className="text-[15px] font-extrabold">{hints.category}</span>
+          <span className="text-[15px] font-extrabold">{category}</span>
         </div>
 
         {optional.map((hint) =>
@@ -382,7 +389,12 @@ export function GuessPanel({
           틀려도 점수·순위에는 영향이 없어요. 확신이 설 때 신중하게 써보세요.
         </p>
 
-        {!isRank && <HintList round={round} opened={hintsOpened} onOpen={onOpenHint} />}
+        <HintList
+          round={round}
+          opened={hintsOpened}
+          onOpen={onOpenHint}
+          categoryOnly={isRank}
+        />
 
         <p className="mt-auto pt-4 text-center text-[12px] text-muted">한글 한 단어 · 띄어쓰기 없이</p>
       </div>
@@ -416,15 +428,14 @@ export function DrawSidePanel({
         #{round} · {isRank ? '랭크 · 오늘의 그림' : '오늘의 그림'}
       </SectionLabel>
 
-      {isRank ? (
-        <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold text-muted">
-          힌트 없음 · 그림으로만
-        </div>
-      ) : (
-        <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold">
-          <span className="text-muted">카테고리</span>
-          <span className="text-[15px] font-extrabold">{hintsForRound(round).category}</span>
-        </div>
+      <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold">
+        <span className="text-muted">카테고리</span>
+        <span className="text-[15px] font-extrabold">
+          {isRank ? rankCategoryForRound(round) : hintsForRound(round).category}
+        </span>
+      </div>
+      {isRank && (
+        <div className="mt-2 text-[12px] font-bold text-muted">글자 수·초성 힌트는 없어요</div>
       )}
 
       <div className="mt-auto">

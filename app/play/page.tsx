@@ -25,6 +25,7 @@ import { useTheme } from '@/components/theme-provider'
 import { Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
+import { rankCategoryForRound } from '@/lib/rank-words'
 import { GUESS_LIMIT, hintsForRound, todayRound } from '@/lib/rounds'
 import { applyAttempt, getNickname, getPlayerId, useRoundState, type Mode } from '@/lib/store'
 
@@ -225,17 +226,13 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               </div>
             </header>
 
-            {/* 카테고리는 일반 모드에서만 — 랭크는 힌트 없이 순수하게 겨룬다. */}
-            {isRank ? (
-              <div className="flex flex-none items-center justify-center gap-2 border-b border-line px-5 py-[7px] text-[12px] font-bold text-muted lg:hidden">
-                힌트 없음 · 그림으로만
-              </div>
-            ) : (
-              <div className="flex flex-none items-center justify-center gap-2 border-b border-line px-5 py-[7px] text-[12px] font-bold lg:hidden">
-                <span className="text-muted">오늘의 카테고리</span>
-                <b className="text-[13px]">{hintsForRound(round).category}</b>
-              </div>
-            )}
+            {/* 카테고리는 두 모드 모두 공개. 랭크는 글자 수·초성만 없다. */}
+            <div className="flex flex-none items-center justify-center gap-2 border-b border-line px-5 py-[7px] text-[12px] font-bold lg:hidden">
+              <span className="text-muted">오늘의 카테고리</span>
+              <b className="text-[13px]">
+                {isRank ? rankCategoryForRound(round) : hintsForRound(round).category}
+              </b>
+            </div>
 
             {/* 캔버스 — 내부 좌표계가 정사각이라 표시 영역도 정사각으로 고정 */}
             <div className="px-5 pb-2 pt-4 lg:flex lg:flex-1 lg:items-center lg:justify-center lg:p-0">

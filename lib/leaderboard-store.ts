@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 
 import { Redis } from '@upstash/redis'
 
-import { PLACEMENT_ROUNDS, dailyPerformance, ratingFrom, weekOf } from '@/lib/rank'
+import { PLACEMENT_ROUNDS, RANK_EPOCH, dailyPerformance, ratingFrom, weekOf } from '@/lib/rank'
 
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
@@ -30,14 +30,17 @@ const galleryKey = (round: number, playerId: string) => `lb:${round}:g:${playerI
    같은 회차를 다시 계산할 때는 그 걸음을 되돌린 뒤 다시 밟으므로, 몇 번을
    갱신해도 결과가 같다.
    ──────────────────────────────────────────────────────────── */
+// 키에 RANK_EPOCH 가 들어가므로, 규칙이 바뀌면 이전 랭크 기록은 통째로 무효가 된다.
+const RK = `rk${RANK_EPOCH}`
+
 /** 플레이어별 회차 성적 { 회차: 성적 } — 레이팅은 여기서 매번 다시 계산한다. */
-const rankPerfKey = (playerId: string) => `rk:perf:${playerId}`
-const rankRatingKey = () => `rk:rating`
-const rankRoundsKey = () => `rk:rounds`
-const rankZKey = () => `rk:total`
-const rankNickKey = () => `rk:nick`
-const weekZKey = (week: number) => `rk:w:${week}`
-const weekBestKey = (week: number) => `rk:w:${week}:best`
+const rankPerfKey = (playerId: string) => `${RK}:perf:${playerId}`
+const rankRatingKey = () => `${RK}:rating`
+const rankRoundsKey = () => `${RK}:rounds`
+const rankZKey = () => `${RK}:total`
+const rankNickKey = () => `${RK}:nick`
+const weekZKey = (week: number) => `${RK}:w:${week}`
+const weekBestKey = (week: number) => `${RK}:w:${week}:best`
 const reactCountKey = (round: number) => `lb:${round}:rc`
 const reactVoterKey = (round: number, voterPub: string) => `lb:${round}:rv:${voterPub}`
 
@@ -230,9 +233,9 @@ export async function updateRank(
 }
 
 /* 랭크 모드의 회차별 내 성적 — 일반 모드 리더보드와 완전히 다른 네임스페이스. */
-const rmBestKey = (round: number) => `rm:${round}:best`
-const rmAttKey = (round: number) => `rm:${round}:att`
-const rmSolvedKey = (round: number) => `rm:${round}:solved`
+const rmBestKey = (round: number) => `rm${RANK_EPOCH}:${round}:best`
+const rmAttKey = (round: number) => `rm${RANK_EPOCH}:${round}:att`
+const rmSolvedKey = (round: number) => `rm${RANK_EPOCH}:${round}:solved`
 
 /** 랭크 모드 제출 1회 — 최고 점수와 시도 횟수를 기록하고 현재 최고를 돌려준다. */
 export async function submitRankAttempt(
