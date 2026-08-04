@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import type { GuessRequest, GuessResponse } from '@/lib/features'
-import { markSolved } from '@/lib/leaderboard-store'
+import { getRoundStats, markSolved, updateRank } from '@/lib/leaderboard-store'
 import { answerForRound, nearWordsForRound } from '@/lib/rounds'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +19,7 @@ export async function POST(req: Request): Promise<NextResponse<GuessResponse | {
     return NextResponse.json({ error: 'invalid json' }, { status: 400 })
   }
 
-  const { round, word, playerId } = body ?? {}
+  const { round, word, playerId, nick } = body ?? {}
   if (typeof round !== 'number' || typeof word !== 'string' || !word.trim()) {
     return NextResponse.json({ error: 'round, word required' }, { status: 400 })
   }
@@ -29,12 +29,21 @@ export async function POST(req: Request): Promise<NextResponse<GuessResponse | {
   // 오답 응답에는 정답을 절대 싣지 않는다 — "결이 비슷한지" 여부만.
   const near = !correct && nearWordsForRound(round).some((w) => normalize(w) === guess)
 
-  // 맞힌 사실을 리더보드에 기록한다 ("맞힘 ✓" 표시용). 실패해도 판정은 그대로.
+  // 맞힌 사실을 기록하고 랭크 점수를 확정한다. 실패해도 판정은 그대로 돌려준다.
   if (correct && typeof playerId === 'string' && playerId.trim()) {
+    const pid = playerId.trim().slice(0, 64)
     try {
-      await markSolved(round, playerId.trim().slice(0, 64))
+      await markSolved(round, pid)
+      const stats = await getRoundStats(round, pid)
+      if (stats.attempts > 0) {
+        await updateRank(round, pid, typeof nick === 'string' ? nick.slice(0, 40) : '익명', {
+          solved: true,
+          best: stats.best,
+          attempts: stats.attempts,
+        })
+      }
     } catch (error) {
-      console.error('markSolved failed', error)
+      console.error('solve bookkeeping failed', error)
     }
   }
 

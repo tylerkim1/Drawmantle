@@ -74,15 +74,6 @@ export function LoadingPanel({ round, attempt }: { round: number; attempt: numbe
 
 /* ── 4b · 게이지 바 피드백 (확정 시안) ─────────────────────── */
 
-/** modelRank(후보 중 정답의 순위) → 그림 방향 피드백 한 줄. 단어는 노출하지 않는다. */
-function rankMessage(modelRank?: number): string | null {
-  if (!modelRank || modelRank < 1) return null
-  if (modelRank === 1) return '🎯 AI는 이 그림이 정답과 가장 가깝다고 봐요 — 단어를 고민해볼 때예요!'
-  if (modelRank <= 3) return '🔥 거의 다 왔어요 — 정답보다 살짝 더 닮아 보이는 게 한두 개 있어요'
-  if (modelRank <= 10) return '🤔 정답보다 더 닮아 보이는 게 몇 개 있어요 — 소재를 조금 바꿔볼까요?'
-  return '🧭 지금 그림은 정답과 결이 달라 보여요 — 다른 걸 그려보세요'
-}
-
 export function FeedbackPanel({
   round,
   attempt,
@@ -90,7 +81,6 @@ export function FeedbackPanel({
   prev,
   rank,
   total,
-  modelRank,
   thumb,
   onRedraw,
   onGuess,
@@ -101,14 +91,12 @@ export function FeedbackPanel({
   prev: number | null
   rank: number
   total: number
-  modelRank?: number
   thumb?: string
   onRedraw: () => void
   onGuess: () => void
 }) {
   const b = band(score)
   const delta = typeof prev === 'number' ? score - prev : 0
-  const rankMsg = rankMessage(modelRank)
 
   return (
     <div className="flex h-full flex-1 flex-col">
@@ -138,12 +126,6 @@ export function FeedbackPanel({
         </div>
 
         <GaugeBar score={score} prev={prev} className="mt-6" />
-
-        {rankMsg && (
-          <p className="pretty mt-3 border border-line bg-field px-3 py-[10px] text-[13px] font-bold leading-[1.5]">
-            {rankMsg}
-          </p>
-        )}
 
         {typeof prev === 'number' && (
           <p className="mt-3 text-[13px] text-muted">

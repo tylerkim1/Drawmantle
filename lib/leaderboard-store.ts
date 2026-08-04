@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto'
 
 import { Redis } from '@upstash/redis'
 
+import { dailyScore, rating, weekOf } from '@/lib/rank'
+
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
 const redis = url && token ? new Redis({ url, token }) : null
@@ -22,6 +24,19 @@ const attKey = (round: number) => `lb:${round}:att`
 const solvedKey = (round: number) => `lb:${round}:solved`
 /** 회차별·플레이어별 그림 목록 (제출 순서대로, 최대 MAX_GALLERY 장) */
 const galleryKey = (round: number, playerId: string) => `lb:${round}:g:${playerId}`
+
+/* ── 랭크 ─────────────────────────────────────────────────────
+   회차별 확정 점수를 하나 저장해 두고(dayKey), 그 변화량만 누적/주간 합계에
+   반영한다. 같은 회차를 여러 번 갱신해도 합계가 부풀지 않는다.
+   ──────────────────────────────────────────────────────────── */
+const rankDayKey = (round: number) => `rk:day:${round}`
+const rankSumKey = () => `rk:sum`
+const rankRoundsKey = () => `rk:rounds`
+const rankZKey = () => `rk:total`
+const rankNickKey = () => `rk:nick`
+const weekSumKey = (week: number) => `rk:w:${week}:sum`
+const weekRoundsKey = (week: number) => `rk:w:${week}:rounds`
+const weekZKey = (week: number) => `rk:w:${week}`
 const reactCountKey = (round: number) => `lb:${round}:rc`
 const reactVoterKey = (round: number, voterPub: string) => `lb:${round}:rv:${voterPub}`
 
@@ -86,8 +101,8 @@ export async function submitScore(
   score: number,
   thumb?: string,
   attempt?: number,
-): Promise<{ rank: number; total: number }> {
-  if (!redis) return { rank: 1, total: 1 }
+): Promise<{ rank: number; total: number; best: number }> {
+  if (!redis) return { rank: 1, total: 1, best: score }
 
   // 데이터가 작아 TTL 없이 두어도 무료 용량에 수년치가 들어간다.
   await redis.zadd(zKey(round), { gt: true }, { score, member: playerId })
@@ -99,11 +114,25 @@ export async function submitScore(
   }
   if (attempt) await redis.hset(attKey(round), { [playerId]: attempt })
 
-  const [rank, total] = await Promise.all([
+  const [rank, total, best] = await Promise.all([
     redis.zrevrank(zKey(round), playerId),
     redis.zcard(zKey(round)),
+    redis.zscore(zKey(round), playerId),
   ])
-  return { rank: (rank ?? 0) + 1, total: total || 1 }
+  return { rank: (rank ?? 0) + 1, total: total || 1, best: Number(best) || score }
+}
+
+/** 랭크 재계산에 필요한 그 회차의 내 성적 (최고 점수·시도 횟수). */
+export async function getRoundStats(
+  round: number,
+  playerId: string,
+): Promise<{ best: number; attempts: number }> {
+  if (!redis) return { best: 0, attempts: 0 }
+  const [best, attempts] = await Promise.all([
+    redis.zscore(zKey(round), playerId),
+    redis.hget(attKey(round), playerId),
+  ])
+  return { best: Number(best) || 0, attempts: Number(attempts) || 0 }
 }
 
 /**
@@ -145,6 +174,111 @@ export async function getGallery(
 export async function markSolved(round: number, playerId: string): Promise<void> {
   if (!redis) return
   await redis.hset(solvedKey(round), { [playerId]: 1 })
+}
+
+export type RankRow = { rank: number; nick: string; rating: number; rounds: number; me: boolean }
+export type RankBoard = { entries: RankRow[]; me: RankRow | null }
+
+/**
+ * 이 회차의 랭크 점수를 다시 계산해 누적·주간 랭킹에 반영한다.
+ * 회차당 확정 점수를 저장해 두고 변화량만 합계에 더하므로 몇 번을 불러도 안전하다.
+ */
+export async function updateRank(
+  round: number,
+  playerId: string,
+  nick: string,
+  input: { solved: boolean; best: number; attempts: number },
+): Promise<void> {
+  if (!redis) return
+
+  const daily = dailyScore(input).total
+  const previous = await redis.hget(rankDayKey(round), playerId)
+  const before = previous != null ? Number(previous) : null
+  if (before === daily) return
+
+  await redis.hset(rankDayKey(round), { [playerId]: daily })
+  await redis.hset(rankNickKey(), { [playerId]: nick })
+
+  const delta = daily - (before ?? 0)
+  const week = weekOf(round)
+  const isFirstTime = before === null
+
+  const [sum, rounds, wSum, wRounds] = await Promise.all([
+    redis.hincrby(rankSumKey(), playerId, delta),
+    isFirstTime
+      ? redis.hincrby(rankRoundsKey(), playerId, 1)
+      : redis.hget(rankRoundsKey(), playerId).then((v) => Number(v) || 1),
+    redis.hincrby(weekSumKey(week), playerId, delta),
+    isFirstTime
+      ? redis.hincrby(weekRoundsKey(week), playerId, 1)
+      : redis.hget(weekRoundsKey(week), playerId).then((v) => Number(v) || 1),
+  ])
+
+  await Promise.all([
+    redis.zadd(rankZKey(), { score: rating(Number(sum), Number(rounds)), member: playerId }),
+    redis.zadd(weekZKey(week), { score: rating(Number(wSum), Number(wRounds)), member: playerId }),
+  ])
+}
+
+/** 랭킹 조회 — scope 가 'week' 면 해당 주차, 아니면 전체 누적. */
+export async function getRank(
+  scope: 'total' | 'week',
+  week: number,
+  playerId?: string,
+  limit = 100,
+): Promise<RankBoard> {
+  if (!redis) return { entries: [], me: null }
+
+  const zKeyName = scope === 'week' ? weekZKey(week) : rankZKey()
+  const roundsKeyName = scope === 'week' ? weekRoundsKey(week) : rankRoundsKey()
+
+  const raw = (await redis.zrange(zKeyName, 0, limit - 1, {
+    rev: true,
+    withScores: true,
+  })) as (string | number)[]
+
+  const members: string[] = []
+  for (let i = 0; i + 1 < raw.length; i += 2) members.push(String(raw[i]))
+
+  const [nickMap, roundsRaw] = await Promise.all([
+    members.length
+      ? (redis.hmget(rankNickKey(), ...members) as Promise<unknown>)
+      : Promise.resolve(null),
+    members.length
+      ? (redis.hmget(roundsKeyName, ...members) as Promise<unknown>)
+      : Promise.resolve(null),
+  ])
+  const pick = (source: unknown, index: number, field: string): unknown =>
+    Array.isArray(source) ? source[index] : (source as Record<string, unknown> | null)?.[field]
+
+  const entries: RankRow[] = members.map((member, i) => ({
+    rank: i + 1,
+    nick: String(pick(nickMap, i, member) ?? '익명'),
+    rating: Math.round(Number(raw[i * 2 + 1]) * 10) / 10,
+    rounds: Number(pick(roundsRaw, i, member)) || 0,
+    me: !!playerId && member === playerId,
+  }))
+
+  let me: RankRow | null = entries.find((e) => e.me) ?? null
+  if (playerId && !me) {
+    const [myRank, myRating, myRounds, myNick] = await Promise.all([
+      redis.zrevrank(zKeyName, playerId),
+      redis.zscore(zKeyName, playerId),
+      redis.hget(roundsKeyName, playerId),
+      redis.hget(rankNickKey(), playerId),
+    ])
+    if (myRank != null && myRating != null) {
+      me = {
+        rank: myRank + 1,
+        nick: myNick != null ? String(myNick) : '익명',
+        rating: Math.round(Number(myRating) * 10) / 10,
+        rounds: Number(myRounds) || 0,
+        me: true,
+      }
+    }
+  }
+
+  return { entries, me }
 }
 
 /**

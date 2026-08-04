@@ -30,17 +30,10 @@ export type ScoreRequest = {
 }
 
 export type ScoreResponse = {
-  /** 후보 개수에 영향받지 않도록 평균 오답 대비 evidence를 보정한 1~99 점수. */
+  /** 그림·정답 단어 임베딩 유사도를 1~99로 옮긴 점수. */
   score: number
-  /** 현재 후보군 안에서 정답에 부여한 SketchCLIP softmax 확률(0~1). */
-  confidence?: number
-  /** 정규화된 이미지/정답 텍스트 임베딩의 코사인 유사도. */
+  /** 정규화된 이미지/정답 텍스트 임베딩의 코사인 유사도 — 점수의 근거. */
   similarity?: number
-  /** 정답 logit과 평균 오답 logit의 차이. 후보가 늘어도 비교 가능한 원본 evidence. */
-  relativeLogit?: number
-  /** 모델 후보군 안에서 정답의 순위. */
-  modelRank?: number
-  candidateCount?: number
   /** edge-map · 일반 스케치 · doodle 순의 추상도 확률. */
   abstraction?: number[]
   rank: number
@@ -52,6 +45,8 @@ export type GuessRequest = {
   word: string
   /** 맞힌 사실을 리더보드에 기록하기 위한 브라우저별 ID */
   playerId?: string
+  /** 랭킹에 표시할 이름 */
+  nick?: string
 }
 
 export type GuessResponse = {

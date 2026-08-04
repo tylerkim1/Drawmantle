@@ -31,10 +31,10 @@
       <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770)"><span style="width:14px;height:14px;border:2px dashed var(--color-neutral-500,#8a8580)"></span>페이지 이동 없음</span>
     </div>
   </div>
-  <div style="font-size:14px;color:var(--color-neutral-600,#7c7770);margin-bottom:28px">페이지는 단 4개. 나머지(로딩·피드백·단어 맞히기·에러)는 <b style="color:var(--color-text,#201e1d)">/play 안의 상태</b>입니다. 모든 화면의 로고·닫기는 홈으로 가므로 화살표를 생략했어요.</div>
+  <div style="font-size:14px;color:var(--color-neutral-600,#7c7770);margin-bottom:28px">페이지는 5개. 나머지(로딩·피드백·단어 맞히기·에러)는 <b style="color:var(--color-text,#201e1d)">/play 안의 상태</b>입니다. 모든 화면의 로고·닫기는 홈으로 가므로 화살표를 생략했어요.</div>
 
-  <div style="position:relative;width:1240px;height:660px">
-    <svg width="1240" height="660" viewBox="0 0 1240 660" style="position:absolute;inset:0" fill="none">
+  <div style="position:relative;width:1240px;height:800px">
+    <svg width="1240" height="800" viewBox="0 0 1240 800" style="position:absolute;inset:0" fill="none">
       <defs>
         <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ec3013"/></marker>
         <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a8580"/></marker>
@@ -48,6 +48,7 @@
       <path d="M185 240 L185 525 L486 525" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
       <path d="M745 525 L1055 525 L1055 249" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
       <path d="M620 470 L620 372" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
+      <path d="M1180 249 L1215 249 L1215 695 L1185 695" stroke="var(--color-neutral-500,#8a8580)" stroke-width="2" marker-end="url(#ag)"/>
     </svg>
 
     <!-- edge labels -->
@@ -58,6 +59,7 @@
     <div style="position:absolute;left:200px;top:360px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770);line-height:1.35">지난 회차<br>보기</div>
     <div style="position:absolute;left:762px;top:496px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770)">완료한 회차 카드 → 그날 결과</div>
     <div style="position:absolute;left:634px;top:408px;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770);line-height:1.35">오늘 미완성<br>→ 이어 그리기</div>
+    <div style="position:absolute;left:930px;top:600px;width:250px;text-align:right;font-size:13px;font-weight:700;color:var(--color-neutral-600,#7c7770)">홈 · 결과에서 랭킹 보기</div>
 
     <!-- nodes -->
     <div style="position:absolute;left:60px;top:130px;width:250px;height:110px;background:#ffffff;border:2px solid var(--color-text,#201e1d);box-shadow:var(--shadow-md,6px 6px 0 rgba(32,30,29,.15));padding:14px 18px">
@@ -82,6 +84,12 @@
       <div style="display:flex;align-items:center;justify-content:space-between"><span style="background:var(--color-text,#201e1d);color:#fff;font-weight:800;font-size:12px;padding:2px 8px">/archive</span><span style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--color-neutral-600,#7c7770)">화면 8a</span></div>
       <div style="font-family:'Archivo Expanded';font-weight:900;font-size:21px;margin-top:8px">지난 회차</div>
       <div style="font-size:12px;color:var(--color-neutral-600,#7c7770);margin-top:4px">완료 ✓ · 미완성 · 미플레이 카드</div>
+    </div>
+
+    <div style="position:absolute;left:930px;top:640px;width:250px;height:110px;background:#ffffff;border:2px solid var(--color-text,#201e1d);box-shadow:var(--shadow-md,6px 6px 0 rgba(32,30,29,.15));padding:14px 18px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><span style="background:var(--color-text,#201e1d);color:#fff;font-weight:800;font-size:12px;padding:2px 8px">/rank</span><span style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--color-neutral-600,#7c7770)">랭킹</span></div>
+      <div style="font-family:'Archivo Expanded';font-weight:900;font-size:21px;margin-top:8px">랭킹</div>
+      <div style="font-size:12px;color:var(--color-neutral-600,#7c7770);margin-top:4px">누적 · 주간 (하루 점수 평균)</div>
     </div>
 
     <!-- /play internal states -->

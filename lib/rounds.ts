@@ -457,28 +457,11 @@ export function answerForRound(round: number): string {
 }
 
 /**
- * 채점용 고정 후보군(30개).
- *
- * 정답 목록이 365개로 늘었다고 후보를 전부 넣으면 (1) 요청마다 텍스트 인코딩이
- * 12배로 늘어 추론이 느려지고 (2) 점수 기준선(평균 오답 대비 evidence)이 흔들려
- * 지난 회차 점수와 비교가 안 된다. 그래서 후보군은 이 30개로 고정하고, 정답이
- * 여기 없으면 정답만 더한다 — #1~#6 은 전부 이 안에 있어 기존 점수와 동일하다.
+ * 채점에 쓰는 정답 라벨. 다른 단어와 순위를 겨루지 않고 그림·단어 임베딩의
+ * 유사도만 본다 — 후보군 비교를 없앴으므로 요청당 텍스트 인코딩도 1회뿐이다.
  */
-const VISION_BASELINE = [
-  'rocket', 'shark', 'cake', 'scissors', 'octopus', 'helicopter',
-  'candle', 'camel', 'castle', 'axe', 'heart', 'star',
-  'bell', 'crown', 'tent', 'snail', 'sunflower', 'snowman',
-  'banana', 'donut', 'mug', 'airplane', 'turtle', 'ghost',
-  'robot', 'pyramid', 'windmill', 'ladder', 'hammer', 'butterfly',
-] as const
-
-/** 서버의 zero-shot 분류에 사용하는 후보군과 해당 회차의 정답 라벨. */
-export function visionLabelsForRound(round: number): { candidates: string[]; target: string } {
-  const target = ANSWERS[answerIndex(round)].visionLabel
-  const candidates = VISION_BASELINE.includes(target as (typeof VISION_BASELINE)[number])
-    ? [...VISION_BASELINE]
-    : [...VISION_BASELINE, target]
-  return { candidates, target }
+export function visionLabelForRound(round: number): string {
+  return ANSWERS[answerIndex(round)].visionLabel
 }
 
 export function nearWordsForRound(round: number): string[] {

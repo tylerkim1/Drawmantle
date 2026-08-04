@@ -73,10 +73,12 @@ export default function LandingPage() {
               {played ? (solved ? '오늘 결과 보기' : '이어서 그리기') : '오늘의 그림 그리기'}
             </BtnLink>
             <div className="mt-4 flex items-center justify-between lg:mt-0 lg:gap-5">
-              <Link href="/archive" className="text-[13px] font-bold lg:text-[14px]">
-                지난 회차 보기 →
+              <Link href="/rank" className="text-[13px] font-bold lg:text-[14px]">
+                랭킹 보기 →
               </Link>
-              <span className="text-[12px] text-muted lg:hidden">손가락 예술의 시간</span>
+              <Link href="/archive" className="text-[13px] font-bold lg:text-[14px]">
+                지난 회차 →
+              </Link>
             </div>
           </div>
 

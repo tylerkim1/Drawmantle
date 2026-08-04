@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import type { ScoreRequest, ScoreResponse } from '@/lib/features'
-import { submitScore } from '@/lib/leaderboard-store'
+import { submitScore, updateRank } from '@/lib/leaderboard-store'
 import { visionScore } from '@/lib/vision-score'
 
 export const dynamic = 'force-dynamic'
@@ -57,6 +57,18 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
       )
       rank = ranked.rank
       total = ranked.total
+
+      // 아직 못 맞힌 상태의 랭크 점수(유사도만) 반영. 정답을 맞히면 /api/guess 가
+      // 맞힘·효율까지 더해 다시 계산한다.
+      try {
+        await updateRank(round, pid, safeNick, {
+          solved: false,
+          best: ranked.best,
+          attempts: safeAttempt ?? 1,
+        })
+      } catch (error) {
+        console.error('updateRank failed', error)
+      }
     }
 
     return NextResponse.json({ ...modelResult, rank, total })

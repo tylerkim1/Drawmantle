@@ -62,7 +62,6 @@ function PlayInner() {
     prev: number | null
     rank: number
     total: number
-    modelRank?: number
   } | null>(null)
   const [thumb, setThumb] = useState<string | undefined>()
   const [showEmpty, setShowEmpty] = useState(false)
@@ -138,7 +137,7 @@ function PlayInner() {
       const res = await fetch('/api/guess', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ round, word, playerId: getPlayerId() }),
+        body: JSON.stringify({ round, word, playerId: getPlayerId(), nick: getNickname() }),
       })
       if (!res.ok) throw new Error(`guess ${res.status}`)
       const data = (await res.json()) as GuessResponse
@@ -322,7 +321,6 @@ function PlayInner() {
               prev={result.prev}
               rank={result.rank}
               total={result.total}
-              modelRank={result.modelRank}
               thumb={thumb}
               onRedraw={() => setPhase('draw')}
               onGuess={() => {

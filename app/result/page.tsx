@@ -347,6 +347,9 @@ function ResultInner() {
           <Link href="/" className="flex-none text-[13px] font-bold">
             🏠 홈
           </Link>
+          <Link href="/rank" className="flex-none text-[13px] font-bold">
+            🏅 랭킹
+          </Link>
           <Link href="/archive" className="flex-none text-[13px] font-bold">
             지난 회차 →
           </Link>

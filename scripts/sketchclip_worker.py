@@ -50,6 +50,11 @@ VISION_WIDTH = 768
 PROMPT_DEPTH = 9
 MAX_IMAGE_BYTES = 1_000_000
 
+# 임베딩 유사도 → 1~100점 매핑 구간. 코사인 유사도는 좁은 대역에 몰려 있어서
+# 이 두 값으로 화면 점수의 체감 난이도가 정해진다.
+SIM_FLOOR = float(os.environ.get("DRAWMANTLE_SIM_FLOOR", 0.18))
+SIM_CEIL = float(os.environ.get("DRAWMANTLE_SIM_CEIL", 0.34))
+
 CLIP_MEAN = np.asarray((0.48145466, 0.4578275, 0.40821073), dtype=np.float32)
 CLIP_STD = np.asarray((0.26862954, 0.26130258, 0.27577711), dtype=np.float32)
 
@@ -463,55 +468,29 @@ class Inference:
 
     @torch.inference_mode()
     def score(self, image_data: str, candidates: Sequence[str], target: str) -> dict:
-        if not candidates or len(candidates) > 512:
-            raise ValueError("candidates must contain between 1 and 512 labels")
-        if target not in candidates:
-            raise ValueError("target is not in candidates")
-        if any(not isinstance(label, str) or not label.strip() for label in candidates):
-            raise ValueError("candidate labels must be non-empty strings")
+        if not isinstance(target, str) or not target.strip():
+            raise ValueError("target must be a non-empty string")
 
         # Place inputs on whatever device the model currently lives on (CPU for
         # local dev, CUDA when moved onto a ZeroGPU slice for a request).
         device = next(self.model.parameters()).device
         image = preprocess(decode_image(image_data)).to(device)
-        tokens = self.tokens_for(candidates).to(device)
-        logits, similarities, abstraction = self.model(image, tokens)
-        probabilities = logits.softmax(dim=-1)
-        target_index = candidates.index(target)
-        target_probability = float(probabilities[target_index])
-        target_similarity = float(similarities[target_index])
-        order = torch.argsort(logits, descending=True)
-        rank = int((order == target_index).nonzero(as_tuple=True)[0][0]) + 1
+        tokens = self.tokens_for([target]).to(device)
+        _, similarities, abstraction = self.model(image, tokens)
+        similarity = float(similarities[0])
 
-        if len(candidates) > 1:
-            negative_logits = torch.cat((logits[:target_index], logits[target_index + 1 :]))
-            mean_negative = torch.logsumexp(negative_logits, dim=0) - math.log(
-                len(candidates) - 1
-            )
-            relative_logit = float(logits[target_index] - mean_negative)
-        else:
-            relative_logit = float(logits[target_index])
-
-        # Relative-to-average-negative confidence remains comparable when the
-        # answer list grows. The displayed game score is a monotonic view of
-        # that model evidence; raw metrics are returned for future calibration.
-        # CLIP's learned logit scale makes raw margins steep. A temperature of
-        # two plus a one-logit offset keeps an average-negative match cold,
-        # while clear rank-1 sketches still land in the hot band.
-        calibrated_logit = (relative_logit - 1.0) / 2.0
-        adjusted_confidence = 1 / (
-            1 + math.exp(-max(-30, min(30, calibrated_logit)))
-        )
-        score = round(100 * adjusted_confidence)
-        score = max(1, min(99, score))
+        # The score is the sketch/word embedding similarity alone — no ranking
+        # against other words. Cosine similarity lands in a narrow band, so map
+        # SIM_FLOOR..SIM_CEIL onto 1..99. Tune those two constants against the
+        # similarity values logged below if scores skew high or low.
+        span = max(1e-6, SIM_CEIL - SIM_FLOOR)
+        ratio = (similarity - SIM_FLOOR) / span
+        score = max(1, min(99, round(100 * ratio)))
+        log(f"similarity={similarity:.4f} score={score} target={target!r}")
 
         return {
             "score": score,
-            "confidence": target_probability,
-            "similarity": target_similarity,
-            "relativeLogit": relative_logit,
-            "modelRank": rank,
-            "candidateCount": len(candidates),
+            "similarity": similarity,
             "abstraction": [float(value) for value in abstraction],
         }
 

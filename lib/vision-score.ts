@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { join } from 'node:path'
 
-import { visionLabelsForRound } from '@/lib/rounds'
+import { visionLabelForRound } from '@/lib/rounds'
 
 const MODEL_ID = 'Hmrishav/SketchCLIP'
 const WORKER_PROTOCOL_VERSION = 2
@@ -20,11 +20,8 @@ const REMOTE_TIMEOUT_MS = 60_000
 
 type SketchClipResult = {
   score: number
-  confidence: number
+  /** 그림·정답 단어 임베딩의 코사인 유사도 (점수의 근거) */
   similarity: number
-  relativeLogit: number
-  modelRank: number
-  candidateCount: number
   abstraction: number[]
 }
 
@@ -138,11 +135,7 @@ function startWorker(): Promise<SketchClipWorker> {
       if (message.ok) {
         request.resolve({
           score: message.score,
-          confidence: message.confidence,
           similarity: message.similarity,
-          relativeLogit: message.relativeLogit,
-          modelRank: message.modelRank,
-          candidateCount: message.candidateCount,
           abstraction: message.abstraction,
         })
       } else {
@@ -271,22 +264,19 @@ async function remoteScore(
 
 /**
  * ECCV 2024 SketchCLIP의 이미지 조건부 text/vision prompt와 abstraction
- * codebook을 사용해 해당 회차 정답과 전체 후보군의 유사도를 계산한다.
+ * codebook으로 그림과 해당 회차 정답 단어의 임베딩 유사도를 계산한다.
+ * 다른 단어와 순위를 겨루지 않으므로 라벨 하나만 넘긴다.
  */
 export async function visionScore(dataUrl: string, round: number): Promise<SketchClipResult> {
-  const { candidates, target } = visionLabelsForRound(round)
+  const target = visionLabelForRound(round)
   if (REMOTE_ENDPOINT) {
-    return remoteScore(dataUrl, candidates, target)
+    return remoteScore(dataUrl, [target], target)
   }
   const worker = await getWorker()
-  const result = await worker.request(dataUrl, candidates, target)
+  const result = await worker.request(dataUrl, [target], target)
   return {
     score: result.score,
-    confidence: result.confidence,
     similarity: result.similarity,
-    relativeLogit: result.relativeLogit,
-    modelRank: result.modelRank,
-    candidateCount: result.candidateCount,
     abstraction: result.abstraction,
   }
 }
