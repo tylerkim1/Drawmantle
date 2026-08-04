@@ -1,68 +1,71 @@
 /**
- * 랭크 점수 — 하루치 성적을 하나의 숫자로 묶고, 그 평균으로 순위를 낸다.
- * 서버/클라이언트 공통이라 계산 규칙이 한 곳에만 있다.
+ * 랭크 모드의 실력 지표 — 점수를 쌓는 게 아니라 0~100 사이의 "레이팅"이 실력
+ * 쪽으로 이동하고, 그 구간이 티어가 된다. 매일 참여만 해서는 오르지 않고,
+ * 못한 날에는 내려간다.
  */
 
-/** 정답을 맞혔을 때의 기본 점수 — 그림으로 뜻이 통했다는 게 가장 큰 축. */
-export const SOLVE_POINTS = 100
-
-/** 효율 보너스 상한. 이 횟수까지 그리면 보너스가 남고, 넘기면 감점으로 넘어간다. */
-export const EFFICIENCY_FREE_ATTEMPTS = 50
-
-/** 효율 감점 하한 — 아무리 많이 그려도 이보다 더 깎이지는 않는다. */
-export const EFFICIENCY_FLOOR = -25
-
-/** 하루 최고 점수(맞힘 100 + 유사도 100 + 효율 49). */
-export const MAX_DAILY = SOLVE_POINTS + 100 + (EFFICIENCY_FREE_ATTEMPTS - 1)
-
-/**
- * 평균에 섞을 가상의 기본 회차 수와 그 점수.
- * 1~2회만 하고 높은 점수를 낸 사람이 곧장 1위가 되는 걸 막고, 회차가 쌓일수록
- * 자기 실력 쪽으로 수렴하게 한다(IMDb 가중평균과 같은 방식).
- */
-export const PRIOR_ROUNDS = 3
-export const PRIOR_SCORE = 90
-
-export type DailyBreakdown = {
-  solved: number
-  similarity: number
-  efficiency: number
-  total: number
-}
-
-/**
- * 하루 점수 = 맞힘 + 최고 유사도 + 효율.
- * 효율은 맞힌 사람에게만 준다 — 안 그리고 안 맞힌 쪽이 이득이 되면 안 되니까.
- */
-export function dailyScore(input: {
+/** 하루 성적 0~100. 못 맞히면 0~40, 맞히면 60~100 구간에 놓인다. */
+export function dailyPerformance(input: {
   solved: boolean
   best: number
   attempts: number
-}): DailyBreakdown {
-  const { solved, attempts } = input
+}): number {
   const best = Math.max(0, Math.min(100, Math.round(input.best)))
+  if (input.attempts <= 0) return 0
 
-  if (attempts <= 0) return { solved: 0, similarity: 0, efficiency: 0, total: 0 }
+  // 못 맞혔어도 그림이 정답에 가까웠다면 그만큼은 인정한다.
+  if (!input.solved) return Math.round(best * 0.4)
 
-  const solvedPoints = solved ? SOLVE_POINTS : 0
-  const efficiency = solved
-    ? Math.max(EFFICIENCY_FLOOR, EFFICIENCY_FREE_ATTEMPTS - attempts)
-    : 0
-
-  return {
-    solved: solvedPoints,
-    similarity: best,
-    efficiency,
-    total: Math.max(0, solvedPoints + best + efficiency),
-  }
+  // 맞혔다면 60점부터 시작해, 유사도와 적은 시도로 나머지를 채운다.
+  const quality = best / 100
+  const efficiency = Math.max(0, Math.min(1, 1 - (input.attempts - 1) / EFFICIENT_ATTEMPTS))
+  return Math.round(60 + 25 * quality + 15 * efficiency)
 }
 
-/**
- * 랭킹에 쓰는 값 — 하루 점수의 가중평균.
- * 매일 참여만 해서 총합을 불리는 것으로는 위로 못 가고, 하루하루의 성적이 좋아야 오른다.
- */
-export function rating(sum: number, rounds: number): number {
-  return (sum + PRIOR_ROUNDS * PRIOR_SCORE) / (rounds + PRIOR_ROUNDS)
+/** 이 횟수 안에 맞히면 효율 점수가 남는다. 그 이상은 효율 0. */
+export const EFFICIENT_ATTEMPTS = 30
+
+/** 레이팅이 하루 성적 쪽으로 움직이는 비율. 클수록 최근 성적에 민감하다. */
+export const RATING_STEP = 0.35
+
+/** 티어가 확정되기 전 필요한 판 수 — 그 전까지는 "배치 중". */
+export const PLACEMENT_ROUNDS = 3
+
+/** 새 레이팅 = 지금 레이팅에서 오늘 성적 쪽으로 한 걸음. */
+export function nextRating(current: number, performance: number): number {
+  const moved = current + (performance - current) * RATING_STEP
+  return Math.max(0, Math.min(100, Math.round(moved * 10) / 10))
+}
+
+export type Tier = {
+  key: string
+  name: string
+  min: number
+  color: string
+  icon: string
+}
+
+/** 낮은 구간부터. min 이상이면 그 티어다. */
+export const TIERS: Tier[] = [
+  { key: 'bronze', name: '브론즈', min: 0, color: 'var(--warm)', icon: '🥉' },
+  { key: 'silver', name: '실버', min: 30, color: 'var(--muted)', icon: '🥈' },
+  { key: 'gold', name: '골드', min: 50, color: 'var(--warm)', icon: '🥇' },
+  { key: 'platinum', name: '플래티넘', min: 68, color: 'var(--cold)', icon: '💠' },
+  { key: 'diamond', name: '다이아몬드', min: 82, color: 'var(--cold)', icon: '💎' },
+  { key: 'master', name: '마스터', min: 92, color: 'var(--accent)', icon: '👑' },
+]
+
+export function tierOf(rating: number): Tier {
+  let found = TIERS[0]
+  for (const tier of TIERS) if (rating >= tier.min) found = tier
+  return found
+}
+
+/** 다음 티어까지 남은 레이팅. 최고 티어면 null. */
+export function nextTier(rating: number): { tier: Tier; remaining: number } | null {
+  const upper = TIERS.find((t) => t.min > rating)
+  if (!upper) return null
+  return { tier: upper, remaining: Math.round((upper.min - rating) * 10) / 10 }
 }
 
 /** 주차 — #1~#7 이 0주차. 주간 랭킹 리셋 기준. */

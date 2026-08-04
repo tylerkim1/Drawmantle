@@ -27,16 +27,20 @@ export type RoundState = {
 }
 
 const NS = 'drawmantle:v1'
-const key = (round: number) => `${NS}:round:${round}`
+
+/** 랭크 모드는 기록을 완전히 따로 둔다 — 단어도 리더보드도 다르기 때문. */
+export type Mode = 'normal' | 'rank'
+const key = (round: number, mode: Mode = 'normal') =>
+  mode === 'rank' ? `${NS}:rank:${round}` : `${NS}:round:${round}`
 
 export function emptyRound(round: number): RoundState {
   return { round, attempts: 0, best: 0, bestRank: 0, total: 0, history: [], solved: false }
 }
 
-export function readRound(round: number): RoundState {
+export function readRound(round: number, mode: Mode = 'normal'): RoundState {
   if (typeof window === 'undefined') return emptyRound(round)
   try {
-    const raw = window.localStorage.getItem(key(round))
+    const raw = window.localStorage.getItem(key(round, mode))
     if (!raw) return emptyRound(round)
     const parsed = JSON.parse(raw) as Partial<RoundState>
     return { ...emptyRound(round), ...parsed, round }
@@ -45,10 +49,10 @@ export function readRound(round: number): RoundState {
   }
 }
 
-export function writeRound(state: RoundState) {
+export function writeRound(state: RoundState, mode: Mode = 'normal') {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(key(state.round), JSON.stringify(state))
+    window.localStorage.setItem(key(state.round, mode), JSON.stringify(state))
   } catch {
     // 용량 초과 등 — 저장 실패해도 플레이는 계속된다.
   }
@@ -140,20 +144,20 @@ export function readAllRounds(): Record<number, RoundState> {
  * SSR 에서는 빈 상태를 돌려주고 마운트 후 localStorage 값을 읽는다(하이드레이션 불일치 방지).
  * `ready` 가 false 인 동안은 스켈레톤을 그리면 된다.
  */
-export function useRoundState(round: number) {
+export function useRoundState(round: number, mode: Mode = 'normal') {
   const [state, setState] = useState<RoundState>(() => emptyRound(round))
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    setState(readRound(round))
+    setState(readRound(round, mode))
     setReady(true)
     const onChange = (e: Event) => {
       const detail = (e as CustomEvent).detail
-      if (detail === round) setState(readRound(round))
+      if (detail === round) setState(readRound(round, mode))
     }
     window.addEventListener('drawmantle:changed', onChange)
     return () => window.removeEventListener('drawmantle:changed', onChange)
-  }, [round])
+  }, [round, mode])
 
   /**
    * 저장 → 상태 반영 순서로 동기 처리한다.
@@ -162,11 +166,11 @@ export function useRoundState(round: number) {
    */
   const update = useCallback(
     (fn: (prev: RoundState) => RoundState) => {
-      const next = fn(readRound(round))
-      writeRound(next)
+      const next = fn(readRound(round, mode))
+      writeRound(next, mode)
       setState(next)
     },
-    [round],
+    [round, mode],
   )
 
   return { state, ready, update }

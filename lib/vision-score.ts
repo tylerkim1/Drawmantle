@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { join } from 'node:path'
 
+import { rankVisionLabelForRound } from '@/lib/rank-words'
 import { visionLabelForRound } from '@/lib/rounds'
 
 const MODEL_ID = 'Hmrishav/SketchCLIP'
@@ -267,8 +268,12 @@ async function remoteScore(
  * codebook으로 그림과 해당 회차 정답 단어의 임베딩 유사도를 계산한다.
  * 다른 단어와 순위를 겨루지 않으므로 라벨 하나만 넘긴다.
  */
-export async function visionScore(dataUrl: string, round: number): Promise<SketchClipResult> {
-  const target = visionLabelForRound(round)
+export async function visionScore(
+  dataUrl: string,
+  round: number,
+  isRank = false,
+): Promise<SketchClipResult> {
+  const target = isRank ? rankVisionLabelForRound(round) : visionLabelForRound(round)
   if (REMOTE_ENDPOINT) {
     return remoteScore(dataUrl, [target], target)
   }

@@ -74,7 +74,7 @@ export default function LandingPage() {
             </BtnLink>
             <div className="mt-4 flex items-center justify-between lg:mt-0 lg:gap-5">
               <Link href="/rank" className="text-[13px] font-bold lg:text-[14px]">
-                랭킹 보기 →
+                🏅 랭크 모드 →
               </Link>
               <Link href="/archive" className="text-[13px] font-bold lg:text-[14px]">
                 지난 회차 →

@@ -27,6 +27,8 @@ export type ScoreRequest = {
   nick?: string
   /** 리더보드에 저장할 작은 썸네일 dataURL(정답 공개 후에만 남에게 보임). */
   thumb?: string
+  /** 'rank' 면 랭크 모드 — 단어 풀·기록이 완전히 분리된다. */
+  mode?: 'normal' | 'rank'
 }
 
 export type ScoreResponse = {
@@ -47,6 +49,8 @@ export type GuessRequest = {
   playerId?: string
   /** 랭킹에 표시할 이름 */
   nick?: string
+  /** 'rank' 면 랭크 모드의 단어로 판정한다. */
+  mode?: 'normal' | 'rank'
 }
 
 export type GuessResponse = {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import type { ScoreRequest, ScoreResponse } from '@/lib/features'
-import { submitScore, updateRank } from '@/lib/leaderboard-store'
+import { submitRankAttempt, submitScore, updateRank } from '@/lib/leaderboard-store'
 import { visionScore } from '@/lib/vision-score'
 
 export const dynamic = 'force-dynamic'
@@ -15,7 +15,7 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
     return NextResponse.json({ error: 'invalid json' }, { status: 400 })
   }
 
-  const { round, features, image, playerId, nick, thumb, attempt } = body ?? {}
+  const { round, features, image, playerId, nick, thumb, attempt, mode } = body ?? {}
   if (
     typeof round !== 'number' ||
     !features ||
@@ -28,17 +28,17 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
     return NextResponse.json({ error: 'empty canvas' }, { status: 422 })
   }
 
+  const isRank = mode === 'rank'
+
   try {
-    const modelResult = await visionScore(image, round)
+    const modelResult = await visionScore(image, round, isRank)
 
     // 점수는 서버가 이미지에서 직접 계산하므로 클라이언트가 위조할 수 없다.
     const pid = typeof playerId === 'string' && playerId.trim() ? playerId.trim().slice(0, 64) : null
     const safeNick =
       typeof nick === 'string' && nick.trim() ? nick.trim().slice(0, 40) : '익명'
-
     const safeThumb =
       typeof thumb === 'string' && thumb.startsWith('data:image/') ? thumb.slice(0, 200_000) : undefined
-
     const safeAttempt =
       typeof attempt === 'number' && Number.isFinite(attempt) && attempt >= 1
         ? Math.min(Math.floor(attempt), 999)
@@ -46,7 +46,16 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
 
     let rank = 1
     let total = 1
-    if (pid) {
+
+    if (pid && isRank) {
+      // 랭크 모드는 공개 리더보드 없이 레이팅만 움직인다.
+      const stats = await submitRankAttempt(round, pid, modelResult.score, safeAttempt ?? 1)
+      try {
+        await updateRank(round, pid, safeNick, { solved: false, ...stats })
+      } catch (error) {
+        console.error('updateRank failed', error)
+      }
+    } else if (pid) {
       const ranked = await submitScore(
         round,
         pid,
@@ -57,18 +66,6 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
       )
       rank = ranked.rank
       total = ranked.total
-
-      // 아직 못 맞힌 상태의 랭크 점수(유사도만) 반영. 정답을 맞히면 /api/guess 가
-      // 맞힘·효율까지 더해 다시 계산한다.
-      try {
-        await updateRank(round, pid, safeNick, {
-          solved: false,
-          best: ranked.best,
-          attempts: safeAttempt ?? 1,
-        })
-      } catch (error) {
-        console.error('updateRank failed', error)
-      }
     }
 
     return NextResponse.json({ ...modelResult, rank, total })

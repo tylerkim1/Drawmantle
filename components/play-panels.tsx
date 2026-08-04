@@ -82,6 +82,7 @@ export function FeedbackPanel({
   rank,
   total,
   thumb,
+  isRank = false,
   onRedraw,
   onGuess,
 }: {
@@ -92,6 +93,7 @@ export function FeedbackPanel({
   rank: number
   total: number
   thumb?: string
+  isRank?: boolean
   onRedraw: () => void
   onGuess: () => void
 }) {
@@ -138,18 +140,24 @@ export function FeedbackPanel({
           </p>
         )}
 
-        <div className="mt-4 flex items-center justify-between border border-line px-4 py-[10px]">
-          <div>
-            <div className="text-[11px] font-bold text-muted">전체 순위</div>
-            <div className="text-[20px] font-extrabold">
-              {total}명 중 {rank}등
+        {isRank ? (
+          <p className="pretty mt-4 border border-line bg-field px-4 py-[10px] text-[13px] font-bold leading-[1.5] text-muted">
+            랭크 모드는 순위 표시 없이 진행돼요. 맞히면 오늘 성적이 레이팅에 반영됩니다.
+          </p>
+        ) : (
+          <div className="mt-4 flex items-center justify-between border border-line px-4 py-[10px]">
+            <div>
+              <div className="text-[11px] font-bold text-muted">전체 순위</div>
+              <div className="text-[20px] font-extrabold">
+                {total}명 중 {rank}등
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[11px] font-bold text-muted">상위</div>
+              <div className="text-[20px] font-extrabold text-accent">{topPercent(rank, total)}%</div>
             </div>
           </div>
-          <div className="text-right">
-            <div className="text-[11px] font-bold text-muted">상위</div>
-            <div className="text-[20px] font-extrabold text-accent">{topPercent(rank, total)}%</div>
-          </div>
-        </div>
+        )}
       </div>
 
       <div className="flex-none border-t border-line px-6 pb-4 pt-3">
@@ -161,9 +169,11 @@ export function FeedbackPanel({
             단어 맞히기
           </Btn>
         </div>
-        <BtnLink href="/result" variant="ghost" size="sm" className="mt-2 block w-full text-[14px]">
-          🏆 리더보드 보기
-        </BtnLink>
+        {!isRank && (
+          <BtnLink href="/result" variant="ghost" size="sm" className="mt-2 block w-full text-[14px]">
+            🏆 리더보드 보기
+          </BtnLink>
+        )}
       </div>
     </div>
   )
@@ -240,6 +250,7 @@ export function GuessPanel({
   hintsOpened,
   onOpenHint,
   guessesLeft,
+  isRank = false,
 }: {
   round: number
   best: number
@@ -252,6 +263,7 @@ export function GuessPanel({
   hintsOpened: number[]
   onOpenHint: (index: number) => void
   guessesLeft: number
+  isRank?: boolean
 }) {
   const exhausted = guessesLeft <= 0
   const b = band(best)
@@ -370,7 +382,7 @@ export function GuessPanel({
           틀려도 점수·순위에는 영향이 없어요. 확신이 설 때 신중하게 써보세요.
         </p>
 
-        <HintList round={round} opened={hintsOpened} onOpen={onOpenHint} />
+        {!isRank && <HintList round={round} opened={hintsOpened} onOpen={onOpenHint} />}
 
         <p className="mt-auto pt-4 text-center text-[12px] text-muted">한글 한 단어 · 띄어쓰기 없이</p>
       </div>
@@ -386,6 +398,7 @@ export function DrawSidePanel({
   best,
   rank,
   total,
+  isRank = false,
   onGuess,
 }: {
   round: number
@@ -393,17 +406,26 @@ export function DrawSidePanel({
   best: number
   rank: number
   total: number
+  isRank?: boolean
   onGuess: () => void
 }) {
   const b = band(best)
   return (
     <div className="flex h-full flex-1 flex-col p-8">
-      <SectionLabel>#{round} · 오늘의 그림</SectionLabel>
+      <SectionLabel>
+        #{round} · {isRank ? '랭크 · 오늘의 그림' : '오늘의 그림'}
+      </SectionLabel>
 
-      <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold">
-        <span className="text-muted">카테고리</span>
-        <span className="text-[15px] font-extrabold">{hintsForRound(round).category}</span>
-      </div>
+      {isRank ? (
+        <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold text-muted">
+          힌트 없음 · 그림으로만
+        </div>
+      ) : (
+        <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold">
+          <span className="text-muted">카테고리</span>
+          <span className="text-[15px] font-extrabold">{hintsForRound(round).category}</span>
+        </div>
+      )}
 
       <div className="mt-auto">
         <div className="text-[13px] font-bold text-muted">내 최고 유사도</div>
@@ -430,12 +452,14 @@ export function DrawSidePanel({
           <div className="text-[11px] font-bold text-muted">시도</div>
           <div className="text-[22px] font-extrabold">{attempts}회</div>
         </div>
-        <div className="text-right">
-          <div className="text-[11px] font-bold text-muted">순위</div>
-          <div className="text-[22px] font-extrabold">
-            {rank > 0 ? `${total}명 중 ${rank}등` : '아직 없음'}
+        {!isRank && (
+          <div className="text-right">
+            <div className="text-[11px] font-bold text-muted">순위</div>
+            <div className="text-[22px] font-extrabold">
+              {rank > 0 ? `${total}명 중 ${rank}등` : '아직 없음'}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {attempts > 0 ? (
@@ -444,12 +468,17 @@ export function DrawSidePanel({
         </Btn>
       ) : (
         <p className="pretty mt-4 text-[13px] leading-[1.5] text-muted">
-          정답 단어는 절대 보이지 않아요 🤫 · 그림을 제출하면 유사도가 계산돼요.
+          정답 단어는 절대 보이지 않아요 · 그림을 제출하면 유사도가 계산돼요.
         </p>
       )}
 
-      <BtnLink href="/result" variant="ghost" size="sm" className="mt-3 block w-full text-[14px]">
-        🏆 리더보드 보기
+      <BtnLink
+        href={isRank ? '/rank' : '/result'}
+        variant="ghost"
+        size="sm"
+        className="mt-3 block w-full text-[14px]"
+      >
+        {isRank ? '🏅 내 랭크 보기' : '🏆 리더보드 보기'}
       </BtnLink>
     </div>
   )

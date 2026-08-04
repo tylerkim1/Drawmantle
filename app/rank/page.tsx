@@ -3,18 +3,12 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { Shell } from '@/components/ui'
+import { BtnLink, Shell } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { RankBoard, RankRow } from '@/lib/leaderboard-store'
-import {
-  EFFICIENCY_FREE_ATTEMPTS,
-  MAX_DAILY,
-  SOLVE_POINTS,
-  weekOf,
-  weekRange,
-} from '@/lib/rank'
+import { PLACEMENT_ROUNDS, nextTier, tierOf, weekOf, weekRange } from '@/lib/rank'
 import { todayRound } from '@/lib/rounds'
-import { getPlayerId } from '@/lib/store'
+import { getPlayerId, useRoundState } from '@/lib/store'
 
 const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
@@ -24,6 +18,7 @@ export default function RankPage() {
   const [scope, setScope] = useState<Scope>('total')
   const [board, setBoard] = useState<RankBoard | null>(null)
   const [round] = useState(() => todayRound())
+  const { state, ready } = useRoundState(round, 'rank')
 
   useEffect(() => {
     let cancelled = false
@@ -44,21 +39,48 @@ export default function RankPage() {
   const week = weekRange(weekOf(round))
   const entries = board?.entries ?? []
   const meInList = entries.some((e) => e.me)
+  const me = board?.me ?? null
+  const playedToday = ready && state.attempts > 0
+  const solvedToday = ready && state.solved
 
   return (
-    <Shell panelClassName="lg:max-w-[560px] lg:h-[760px]">
-      <header className="flex flex-none items-center justify-between border-b border-line px-6 py-5">
-        <div className="font-exp text-[22px] font-black">랭킹</div>
-        <Link href="/" className="text-[13px] font-bold">
+    <Shell panelClassName="lg:max-w-[560px] lg:h-[820px]">
+      <header className="flex flex-none items-center justify-between border-b border-line bg-ink px-6 py-5 text-card">
+        <div className="font-exp text-[22px] font-black">🏅 랭크</div>
+        <Link href="/" className="text-[13px] font-bold text-card">
           닫기 ✕
         </Link>
       </header>
 
+      {/* 내 티어 */}
+      <div className="flex-none border-b border-line px-6 py-5">
+        {me ? (
+          <MyTier row={me} />
+        ) : (
+          <div className="text-[14px] text-muted">
+            아직 랭크 기록이 없어요. {PLACEMENT_ROUNDS}판을 하면 티어가 정해져요.
+          </div>
+        )}
+
+        <BtnLink
+          href="/rank/play"
+          variant={solvedToday ? 'ghost' : 'primary'}
+          size="sm"
+          className="mt-4 block w-full"
+        >
+          {solvedToday
+            ? '오늘 랭크 완료 · 다시 보기'
+            : playedToday
+              ? '오늘의 랭크 이어 그리기'
+              : '오늘의 랭크 도전하기'}
+        </BtnLink>
+      </div>
+
       <div className="flex flex-none border-b border-line">
         {(
           [
-            ['total', '누적'],
-            ['week', `이번 주 (#${week.first}~${week.last})`],
+            ['total', '티어 랭킹'],
+            ['week', `이번 주 최고 (#${week.first}~${week.last})`],
           ] as [Scope, string][]
         ).map(([key, label]) => (
           <button
@@ -81,30 +103,68 @@ export default function RankPage() {
           <div className="py-12 text-center text-[14px] text-muted">아직 기록이 없어요.</div>
         )}
         {entries.map((row) => (
-          <RankRowView key={`${row.rank}-${row.nick}`} row={row} />
+          <RankRowView key={`${row.rank}-${row.nick}`} row={row} scope={scope} />
         ))}
-        {board?.me && !meInList && (
+        {me && !meInList && (
           <>
             <div className="my-1 text-center text-[12px] font-bold text-muted">⋯</div>
-            <RankRowView row={board.me} />
+            <RankRowView row={me} scope={scope} />
           </>
         )}
       </div>
 
       <div className="flex-none border-t border-line px-6 py-4">
-        <div className="text-[11px] font-extrabold tracking-[2px] text-muted">점수 계산</div>
+        <div className="text-[11px] font-extrabold tracking-[2px] text-muted">랭크 규칙</div>
         <p className="pretty mt-2 text-[13px] leading-[1.55] text-muted">
-          하루 점수는 <b className="text-ink">맞히면 {SOLVE_POINTS}점</b> + <b className="text-ink">최고 유사도</b> +{' '}
-          <b className="text-ink">효율</b>(맞힌 경우, {EFFICIENCY_FREE_ATTEMPTS}번까지 그릴수록 보너스가 줄고 넘기면 감점)로
-          하루 최대 {MAX_DAILY}점이에요. 순위는 총합이 아니라 <b className="text-ink">하루 점수의 평균</b>이라,
-          매일 참여하는 것만으로는 오르지 않아요.
+          랭크 모드는 <b className="text-ink">힌트가 없고</b> 일반 모드와 다른 단어로 진행돼요.
+          하루 성적(0~100)은 맞혔는지, 유사도가 얼마나 높은지, 몇 번 만에 맞혔는지로 정해지고,
+          레이팅은 그 성적 쪽으로 조금씩 움직여요. <b className="text-ink">잘한 날은 오르고 못한 날은 내려가요.</b>
         </p>
       </div>
     </Shell>
   )
 }
 
-function RankRowView({ row }: { row: RankRow }) {
+function MyTier({ row }: { row: RankRow }) {
+  const tier = tierOf(row.rating)
+  const next = nextTier(row.rating)
+
+  return (
+    <div>
+      <div className="text-[11px] font-extrabold tracking-[2px] text-muted">내 티어</div>
+      <div className="mt-1 flex items-end justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="text-[34px] leading-none">{tier.icon}</span>
+          <div>
+            <div className="font-exp text-[26px] font-black leading-none" style={{ color: tier.color }}>
+              {row.placing ? '배치 중' : tier.name}
+            </div>
+            <div className="mt-1 text-[12px] font-bold text-muted">{row.rounds}판 참여</div>
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="text-[11px] font-bold text-muted">레이팅</div>
+          <div className="font-exp text-[32px] font-black leading-none">{row.rating.toFixed(1)}</div>
+        </div>
+      </div>
+
+      {/* 티어 진행 바 */}
+      <div className="mt-3 h-[10px] w-full border border-line bg-field">
+        <div className="h-full bg-ink" style={{ width: `${Math.max(2, row.rating)}%` }} />
+      </div>
+      <div className="mt-1 text-[12px] font-bold text-muted">
+        {row.placing
+          ? `${PLACEMENT_ROUNDS}판을 채우면 티어가 정해져요 (${row.rounds}/${PLACEMENT_ROUNDS})`
+          : next
+            ? `${next.tier.name}까지 ${next.remaining}`
+            : '최고 티어예요'}
+      </div>
+    </div>
+  )
+}
+
+function RankRowView({ row, scope }: { row: RankRow; scope: Scope }) {
+  const tier = tierOf(row.rating)
   return (
     <div
       className={cx(
@@ -126,7 +186,9 @@ function RankRowView({ row }: { row: RankRow }) {
             </span>
           )}
         </div>
-        <div className="text-[11px] font-bold text-muted">{row.rounds}회 참여</div>
+        <div className="text-[11px] font-bold text-muted">
+          {scope === 'week' ? '이번 주 최고 성적' : `${tier.icon} ${tier.name} · ${row.rounds}판`}
+        </div>
       </div>
       <div className="flex-none font-exp text-[20px] font-black">{row.rating.toFixed(1)}</div>
     </div>

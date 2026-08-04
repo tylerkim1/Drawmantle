@@ -26,28 +26,29 @@ import { Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
 import { GUESS_LIMIT, hintsForRound, todayRound } from '@/lib/rounds'
-import { applyAttempt, getNickname, getPlayerId, useRoundState } from '@/lib/store'
+import { applyAttempt, getNickname, getPlayerId, useRoundState, type Mode } from '@/lib/store'
 
 type Phase = 'draw' | 'submitting' | 'feedback' | 'guess'
 
-function PlayInner() {
+export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
   const router = useRouter()
   const { theme } = useTheme()
+  const isRank = mode === 'rank'
   const [round] = useState(() => todayRound())
-  const { state, ready, update } = useRoundState(round)
+  const { state, ready, update } = useRoundState(round, mode)
 
   // 순위는 제출 시점에 저장해 둔 값(다른 사람이 내면 금방 낡는다) 대신
-  // 공용 리더보드에서 현재 값을 받아 보여준다.
+  // 공용 리더보드에서 현재 값을 받아 보여준다. 랭크 모드엔 공개 리더보드가 없다.
   const [live, setLive] = useState<{ rank: number; total: number } | null>(null)
   useEffect(() => {
-    if (!ready || state.best <= 0) return
+    if (isRank || !ready || state.best <= 0) return
     fetch(`/api/leaderboard?round=${round}&playerId=${encodeURIComponent(getPlayerId())}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.me) setLive({ rank: d.me.rank, total: d.total })
       })
       .catch(() => {})
-  }, [round, ready, state.best])
+  }, [round, ready, state.best, isRank])
 
   const strokesRef = useRef<Stroke[]>([])
   const canvasRef = useRef<DrawCanvasHandle>(null)
@@ -102,6 +103,7 @@ function PlayInner() {
           playerId: getPlayerId(),
           nick: getNickname(),
           thumb: storeThumb,
+          mode,
         }),
       })
       if (!res.ok) throw new Error(`score ${res.status}`)
@@ -114,7 +116,7 @@ function PlayInner() {
       setError('유사도를 가져오지 못했어요. 잠시 후 다시 제출해 주세요.')
       setPhase('draw')
     }
-  }, [round, state.attempts, state.history, update])
+  }, [round, state.attempts, state.history, update, mode])
 
   /* ── 단어 힌트 열람 — 연 것은 회차 동안 계속 보인다 ─────── */
   const openHint = useCallback(
@@ -137,14 +139,20 @@ function PlayInner() {
       const res = await fetch('/api/guess', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ round, word, playerId: getPlayerId(), nick: getNickname() }),
+        body: JSON.stringify({
+          round,
+          word,
+          playerId: getPlayerId(),
+          nick: getNickname(),
+          mode,
+        }),
       })
       if (!res.ok) throw new Error(`guess ${res.status}`)
       const data = (await res.json()) as GuessResponse
 
       if (data.correct) {
         update((p) => ({ ...p, solved: true, guesses: (p.guesses ?? 0) + 1 }))
-        router.push('/result')
+        router.push(isRank ? '/rank' : '/result')
         return
       }
       update((p) => ({ ...p, guesses: (p.guesses ?? 0) + 1 }))
@@ -155,7 +163,7 @@ function PlayInner() {
     } finally {
       setGuessBusy(false)
     }
-  }, [guess, guessBusy, guessesLeft, round, router, update])
+  }, [guess, guessBusy, guessesLeft, round, router, update, mode, isRank])
 
   /* ── 이미 오늘의 단어를 맞힌 경우 (8b) ──────────────────── */
   if (ready && state.solved) {
@@ -197,12 +205,17 @@ function PlayInner() {
 
           <div className="flex flex-1 flex-col lg:p-5">
             {/* 상단 바 */}
-            <header className="flex flex-none items-center justify-between gap-2 border-b border-line bg-cold px-5 py-3 text-white lg:mb-3 lg:border lg:border-line lg:px-4">
+            <header
+              className={cx(
+                'flex flex-none items-center justify-between gap-2 border-b border-line px-5 py-3 text-white lg:mb-3 lg:border lg:border-line lg:px-4',
+                isRank ? 'bg-ink' : 'bg-cold',
+              )}
+            >
               <Link
                 href="/"
                 className="font-exp text-[18px] font-black text-white no-underline hover:text-white hover:no-underline"
               >
-                ✏️ 그리기 <span className="opacity-75">#{round}</span>
+                {isRank ? '🏅 랭크' : '✏️ 그리기'} <span className="opacity-75">#{round}</span>
               </Link>
               <div className="flex items-center gap-3 text-[12px] font-bold">
                 <span>시도 {attemptNo}</span>
@@ -212,11 +225,17 @@ function PlayInner() {
               </div>
             </header>
 
-            {/* 카테고리는 기본 공개 — 모바일에선 헤더 아래 한 줄로 (데스크톱은 사이드 패널) */}
-            <div className="flex flex-none items-center justify-center gap-2 border-b border-line px-5 py-[7px] text-[12px] font-bold lg:hidden">
-              <span className="text-muted">오늘의 카테고리</span>
-              <b className="text-[13px]">{hintsForRound(round).category}</b>
-            </div>
+            {/* 카테고리는 일반 모드에서만 — 랭크는 힌트 없이 순수하게 겨룬다. */}
+            {isRank ? (
+              <div className="flex flex-none items-center justify-center gap-2 border-b border-line px-5 py-[7px] text-[12px] font-bold text-muted lg:hidden">
+                힌트 없음 · 그림으로만
+              </div>
+            ) : (
+              <div className="flex flex-none items-center justify-center gap-2 border-b border-line px-5 py-[7px] text-[12px] font-bold lg:hidden">
+                <span className="text-muted">오늘의 카테고리</span>
+                <b className="text-[13px]">{hintsForRound(round).category}</b>
+              </div>
+            )}
 
             {/* 캔버스 — 내부 좌표계가 정사각이라 표시 영역도 정사각으로 고정 */}
             <div className="px-5 pb-2 pt-4 lg:flex lg:flex-1 lg:items-center lg:justify-center lg:p-0">
@@ -304,6 +323,7 @@ function PlayInner() {
               best={state.best}
               rank={live?.rank ?? state.bestRank}
               total={live?.total ?? state.total}
+              isRank={isRank}
               onGuess={() => {
                 setWrong(null)
                 setPhase('guess')
@@ -322,6 +342,7 @@ function PlayInner() {
               rank={result.rank}
               total={result.total}
               thumb={thumb}
+              isRank={isRank}
               onRedraw={() => setPhase('draw')}
               onGuess={() => {
                 setWrong(null)
@@ -346,6 +367,7 @@ function PlayInner() {
               hintsOpened={state.hintsOpened ?? []}
               onOpenHint={openHint}
               guessesLeft={guessesLeft}
+              isRank={isRank}
             />
           )}
         </aside>
@@ -359,7 +381,7 @@ function PlayInner() {
 export default function PlayPage() {
   return (
     <NicknameGate>
-      <PlayInner />
+      <PlayInner mode="normal" />
     </NicknameGate>
   )
 }
