@@ -4,7 +4,7 @@ import { cx } from '@/lib/cx'
 import type { PenWidth, Tool } from './draw-canvas'
 
 const DOT: Record<PenWidth, number> = { 1: 5, 2: 10, 3: 16 }
-const PEN_LABEL: Record<PenWidth, string> = { 1: '가는 펜', 2: '보통 펜', 3: '굵은 펜' }
+const WIDTH_LABEL: Record<PenWidth, string> = { 1: '가늘게', 2: '보통', 3: '굵게' }
 
 function ToolBtn({
   active,
@@ -38,6 +38,25 @@ function ToolBtn({
     >
       {children}
     </button>
+  )
+}
+
+function PenIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="var(--ink)"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 19l7-7 3 3-7 7-3-3z" />
+      <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
+      <path d="M2 2l7.586 7.586" />
+    </svg>
   )
 }
 
@@ -99,26 +118,37 @@ export function DrawTools({
   orientation?: 'row' | 'column'
 }) {
   const size = orientation === 'row' ? 40 : 44
-  const pens = ([1, 2, 3] as PenWidth[]).map((w) => (
+  const eraser = tool === 'eraser'
+
+  // 굵기는 지금 고른 도구(펜/지우개)에 적용된다.
+  const widths = ([1, 2, 3] as PenWidth[]).map((w) => (
     <ToolBtn
       key={w}
       size={size}
-      label={PEN_LABEL[w]}
-      active={tool === 'pen' && width === w}
-      onClick={() => {
-        onTool('pen')
-        onWidth(w)
-      }}
+      label={`${eraser ? '지우개' : '펜'} ${WIDTH_LABEL[w]}`}
+      active={width === w}
+      onClick={() => onWidth(w)}
     >
-      <span className="rounded-full bg-ink" style={{ width: DOT[w], height: DOT[w] }} />
+      <span
+        className={cx('rounded-full', eraser ? 'border-2 border-ink bg-card' : 'bg-ink')}
+        style={{ width: DOT[w], height: DOT[w] }}
+      />
     </ToolBtn>
   ))
 
-  const actions = (
+  const tools = (
     <>
-      <ToolBtn size={size} label="지우개" active={tool === 'eraser'} onClick={() => onTool('eraser')}>
+      <ToolBtn size={size} label="펜" active={!eraser} onClick={() => onTool('pen')}>
+        <PenIcon />
+      </ToolBtn>
+      <ToolBtn size={size} label="지우개" active={eraser} onClick={() => onTool('eraser')}>
         <EraserIcon />
       </ToolBtn>
+    </>
+  )
+
+  const actions = (
+    <>
       <ToolBtn size={size} label="되돌리기" onClick={onUndo} disabled={!canUndo}>
         <UndoIcon />
       </ToolBtn>
@@ -131,7 +161,9 @@ export function DrawTools({
   if (orientation === 'column') {
     return (
       <div className="flex w-20 flex-none flex-col items-center gap-[10px] border-r border-line py-4">
-        {pens}
+        {tools}
+        <div className="my-1 h-[2px] w-9 bg-line" />
+        {widths}
         <div className="my-1 h-[2px] w-9 bg-line" />
         {actions}
       </div>
@@ -140,7 +172,8 @@ export function DrawTools({
 
   return (
     <div className="flex items-center justify-between gap-2">
-      <div className="flex gap-[6px]">{pens}</div>
+      <div className="flex gap-[6px]">{tools}</div>
+      <div className="flex gap-[6px]">{widths}</div>
       <div className="flex gap-[6px]">{actions}</div>
     </div>
   )

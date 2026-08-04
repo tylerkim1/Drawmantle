@@ -61,29 +61,31 @@ export function AttemptGrid({ history }: { history: Attempt[] }) {
 }
 
 /**
- * 가로로 훑어보는 띠 — 그리는 중 사이드 패널처럼 좁은 곳에 쓴다.
- * 최근 것이 먼저 보이도록 역순으로 놓는다.
+ * 그림들을 여는 버튼 — 좁은 패널에 늘어놓으면 가로로 밀려나므로,
+ * 열어서 보는 방식으로 둔다.
  */
-export function AttemptStrip({ history, className }: { history: Attempt[]; className?: string }) {
-  if (history.length === 0) return null
-  const recent = [...history].reverse()
+export function AttemptOpener({
+  count,
+  onOpen,
+  className,
+}: {
+  count: number
+  onOpen: () => void
+  className?: string
+}) {
+  if (count === 0) return null
   return (
-    <div className={className}>
-      <div className="flex items-center justify-between">
-        <div className="text-[11px] font-extrabold tracking-[2px] text-muted">내 그림</div>
-        <div className="text-[11px] font-bold text-muted">{history.length}장</div>
-      </div>
-      <div className="scroll-y mt-2 flex gap-2 overflow-x-auto pb-1">
-        {recent.map((attempt, i) => (
-          <AttemptTile
-            key={i}
-            attempt={attempt}
-            index={history.length - 1 - i}
-            size="sm"
-          />
-        ))}
-      </div>
-    </div>
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cx(
+        'flex w-full cursor-pointer items-center justify-between border border-line bg-card px-3 py-[10px] text-[13px] font-bold text-ink active:translate-y-px',
+        className,
+      )}
+    >
+      <span>🖼 내 그림 {count}장</span>
+      <span className="text-[11px] text-muted">모아보기</span>
+    </button>
   )
 }
 

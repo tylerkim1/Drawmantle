@@ -81,7 +81,9 @@ export default function LandingPage() {
               variant="dark"
               className="flex w-full flex-col items-start gap-[2px] py-4 lg:w-auto lg:px-8"
             >
-              <span>🏅 랭크 모드</span>
+              <span>
+                🏅 랭크 모드 <span className="text-[13px] font-bold opacity-75">(테스팅)</span>
+              </span>
               <span className="text-[12px] font-bold opacity-80">카테고리만 · 티어 겨루기</span>
             </BtnLink>
           </div>

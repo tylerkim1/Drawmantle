@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-import { AttemptStrip } from '@/components/attempt-gallery'
+import { AttemptOpener } from '@/components/attempt-gallery'
 import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
@@ -87,6 +87,7 @@ export function FeedbackPanel({
   thumb,
   isRank = false,
   history = [],
+  onShowAttempts,
   onRedraw,
   onGuess,
 }: {
@@ -99,6 +100,7 @@ export function FeedbackPanel({
   thumb?: string
   isRank?: boolean
   history?: Attempt[]
+  onShowAttempts?: () => void
   onRedraw: () => void
   onGuess: () => void
 }) {
@@ -145,7 +147,9 @@ export function FeedbackPanel({
           </p>
         )}
 
-        <AttemptStrip history={history} className="mt-4" />
+        {onShowAttempts && (
+          <AttemptOpener count={history.length} onOpen={onShowAttempts} className="mt-4" />
+        )}
 
         {isRank ? (
           <p className="pretty mt-4 border border-line bg-field px-4 py-[10px] text-[13px] font-bold leading-[1.5] text-muted">
@@ -418,6 +422,7 @@ export function DrawSidePanel({
   total,
   isRank = false,
   history = [],
+  onShowAttempts,
   onGuess,
 }: {
   round: number
@@ -427,6 +432,7 @@ export function DrawSidePanel({
   total: number
   isRank?: boolean
   history?: Attempt[]
+  onShowAttempts?: () => void
   onGuess: () => void
 }) {
   const b = band(best)
@@ -446,7 +452,9 @@ export function DrawSidePanel({
         <div className="mt-2 text-[12px] font-bold text-muted">글자 수·초성 힌트는 없어요</div>
       )}
 
-      <AttemptStrip history={history} className="mt-5" />
+      {onShowAttempts && (
+        <AttemptOpener count={history.length} onOpen={onShowAttempts} className="mt-5" />
+      )}
 
       <div className="mt-auto">
         <div className="text-[13px] font-bold text-muted">내 최고 유사도</div>

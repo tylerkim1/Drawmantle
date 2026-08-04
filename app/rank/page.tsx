@@ -54,7 +54,9 @@ export default function RankPage() {
   return (
     <Shell panelClassName="lg:max-w-[560px] lg:h-[820px]">
       <header className="flex flex-none items-center justify-between border-b border-line bg-ink px-6 py-5 text-card">
-        <div className="font-exp text-[22px] font-black">🏅 랭크</div>
+        <div className="font-exp text-[22px] font-black">
+          🏅 랭크 <span className="text-[13px] font-bold opacity-70">(테스팅)</span>
+        </div>
         <Link href="/" className="text-[13px] font-bold text-card">
           닫기 ✕
         </Link>

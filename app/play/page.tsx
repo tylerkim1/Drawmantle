@@ -335,6 +335,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               total={live?.total ?? state.total}
               isRank={isRank}
               history={state.history}
+              onShowAttempts={() => setShowAttempts(true)}
               onGuess={() => {
                 setWrong(null)
                 setPhase('guess')
@@ -355,6 +356,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               thumb={thumb}
               isRank={isRank}
               history={state.history}
+              onShowAttempts={() => setShowAttempts(true)}
               onRedraw={() => setPhase('draw')}
               onGuess={() => {
                 setWrong(null)
