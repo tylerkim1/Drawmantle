@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Btn } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
@@ -157,6 +157,14 @@ export function ShareCard({ data }: { data: ShareData }) {
   const [note, setNote] = useState<string | null>(null)
   const anchorRef = useRef<HTMLAnchorElement>(null)
 
+  // 공유 시트가 뜨는 기기에서만 "공유하기" 로 부른다 — 데스크톱은 실제로 다운로드된다.
+  const [canShare, setCanShare] = useState(false)
+  useEffect(() => {
+    const nav = navigator as Navigator & { canShare?: (d: { files?: File[] }) => boolean }
+    const touchFirst = window.matchMedia?.('(pointer: coarse)').matches ?? false
+    setCanShare(touchFirst && !!nav.canShare && !!nav.share)
+  }, [])
+
   const save = useCallback(async () => {
     setBusy(true)
     setNote(null)
@@ -173,9 +181,8 @@ export function ShareCard({ data }: { data: ShareData }) {
       //    데스크톱 Chrome 은 canShare 가 true 를 돌려주고도 공유 대상이 없으면
       //    30초쯤 매달린 뒤 AbortError 로 끝난다 — 버튼이 그동안 먹통이 된다.
       const nav = navigator as Navigator & { canShare?: (d: { files?: File[] }) => boolean }
-      const touchFirst = window.matchMedia?.('(pointer: coarse)').matches ?? false
 
-      if (touchFirst && nav.canShare && nav.share) {
+      if (canShare && nav.canShare && nav.share) {
         try {
           const blob = await (await fetch(url)).blob()
           const file = new File([blob], filename, { type: 'image/png' })
@@ -211,7 +218,7 @@ export function ShareCard({ data }: { data: ShareData }) {
     } finally {
       setBusy(false)
     }
-  }, [data])
+  }, [canShare, data])
 
   return (
     <div className="w-full">
@@ -257,7 +264,7 @@ export function ShareCard({ data }: { data: ShareData }) {
       </div>
 
       <Btn className="mt-[14px] w-full" size="md" onClick={save} disabled={busy}>
-        {busy ? '만드는 중…' : '🖼️ 이미지로 저장'}
+        {busy ? '만드는 중…' : canShare ? '🖼️ 이미지 공유하기' : '🖼️ 이미지로 저장'}
       </Btn>
       {note && (
         <p className="mt-2 text-center text-[12px] text-muted" aria-live="polite">

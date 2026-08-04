@@ -8,6 +8,34 @@ import { cx } from '@/lib/cx'
 import { MEDALS, type Entry } from '@/lib/leaderboard'
 
 export type ReactHandler = (entry: Entry, type: 'like' | 'wow') => void
+export type OpenGallery = (entry: Entry) => void
+
+/** 그림 타일을 감싸 — 공개된 그림이면 눌러서 그 사람의 회차 갤러리를 연다. */
+function TileButton({
+  entry,
+  onOpenGallery,
+  className,
+  children,
+}: {
+  entry: Entry
+  onOpenGallery?: OpenGallery
+  className?: string
+  children: React.ReactNode
+}) {
+  const clickable = !!onOpenGallery && !entry.hidden && !!entry.id
+  if (!clickable) return <>{children}</>
+  return (
+    <button
+      type="button"
+      onClick={() => onOpenGallery?.(entry)}
+      title={`${entry.nick}의 이번 회차 그림 보기`}
+      aria-label={`${entry.nick}의 이번 회차 그림 보기`}
+      className={cx('flex-none cursor-pointer active:translate-y-px', className)}
+    >
+      {children}
+    </button>
+  )
+}
 
 /** 정답을 맞힌 사람 표시 */
 function SolvedBadge({ className }: { className?: string }) {
@@ -67,7 +95,15 @@ function ReactChips({
 }
 
 /** 시상대 카드 — TOP 3 */
-export function PodiumRow({ entry, onReact }: { entry: Entry; onReact?: ReactHandler }) {
+export function PodiumRow({
+  entry,
+  onReact,
+  onOpenGallery,
+}: {
+  entry: Entry
+  onReact?: ReactHandler
+  onOpenGallery?: OpenGallery
+}) {
   const b = band(entry.score)
   return (
     <div
@@ -77,7 +113,9 @@ export function PodiumRow({ entry, onReact }: { entry: Entry; onReact?: ReactHan
       )}
     >
       <div className="w-[34px] flex-none text-center text-[26px]">{MEDALS[entry.rank]}</div>
-      <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} strokeWidth={3} className="h-[60px] w-[60px]" />
+      <TileButton entry={entry} onOpenGallery={onOpenGallery}>
+        <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} strokeWidth={3} className="h-[60px] w-[60px]" />
+      </TileButton>
       <div className="min-w-0 flex-1">
         <div
           className={cx(
@@ -102,8 +140,10 @@ export function PodiumRow({ entry, onReact }: { entry: Entry; onReact?: ReactHan
 }
 
 /** 4위부터의 리스트 행 */
-export const ListRow = forwardRef<HTMLDivElement, { entry: Entry; onReact?: ReactHandler }>(
-  function ListRow({ entry, onReact }, ref) {
+export const ListRow = forwardRef<
+  HTMLDivElement,
+  { entry: Entry; onReact?: ReactHandler; onOpenGallery?: OpenGallery }
+>(function ListRow({ entry, onReact, onOpenGallery }, ref) {
     const b = band(entry.score)
     return (
       <div
@@ -114,7 +154,9 @@ export const ListRow = forwardRef<HTMLDivElement, { entry: Entry; onReact?: Reac
         )}
       >
         <div className="w-[34px] flex-none font-exp text-[15px] font-black text-muted">#{entry.rank}</div>
-        <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} className="h-[38px] w-[38px]" />
+        <TileButton entry={entry} onOpenGallery={onOpenGallery}>
+          <SketchTile d={entry.d} thumb={entry.thumb} hidden={entry.hidden} className="h-[38px] w-[38px]" />
+        </TileButton>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-[6px]">
             <span className={cx('truncate text-[14px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
@@ -139,8 +181,10 @@ export const ListRow = forwardRef<HTMLDivElement, { entry: Entry; onReact?: Reac
 )
 
 /** 데스크톱 D·4 — 5열 갤러리 타일 */
-export const GridTile = forwardRef<HTMLDivElement, { entry: Entry; onReact?: ReactHandler }>(
-  function GridTile({ entry, onReact }, ref) {
+export const GridTile = forwardRef<
+  HTMLDivElement,
+  { entry: Entry; onReact?: ReactHandler; onOpenGallery?: OpenGallery }
+>(function GridTile({ entry, onReact, onOpenGallery }, ref) {
   const b = band(entry.score)
   return (
     <div
@@ -171,6 +215,17 @@ export const GridTile = forwardRef<HTMLDivElement, { entry: Entry; onReact?: Rea
       </div>
 
       {entry.solved && <SolvedBadge className="absolute right-0 top-0" />}
+
+      {/* 타일 전체가 갤러리 열기 버튼 — 반응 칩·라벨보다 아래에 깔아 클릭을 가리지 않는다. */}
+      {onOpenGallery && !entry.hidden && entry.id && (
+        <button
+          type="button"
+          onClick={() => onOpenGallery(entry)}
+          title={`${entry.nick}의 이번 회차 그림 보기`}
+          aria-label={`${entry.nick}의 이번 회차 그림 보기`}
+          className="absolute inset-0 cursor-pointer"
+        />
+      )}
 
       <ReactChips entry={entry} onReact={onReact} className="absolute bottom-[26px] left-1" />
 

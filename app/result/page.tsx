@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
+import { GalleryDialog } from '@/components/gallery-dialog'
 import { GridTile, ListRow, PodiumRow } from '@/components/leaderboard'
 import { ShareCard } from '@/components/share-card'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
@@ -98,6 +99,12 @@ function ResultInner() {
     return list
   }, [lb, nick, state.thumb, state.solved])
 
+  // 그림을 누르면 그 사람의 이번 회차 그림 전체를 본다.
+  const [gallery, setGallery] = useState<{ id: string; nick: string } | null>(null)
+  const openGallery = (entry: Entry) => {
+    if (entry.id) setGallery({ id: entry.id, nick: entry.nick })
+  }
+
   /* ── 반응(👍/😲) — 낙관적 갱신 후 서버 기록 ─────────────── */
   const onReact = useMemo(() => {
     return (entry: Entry, type: 'like' | 'wow') => {
@@ -161,7 +168,7 @@ function ResultInner() {
               <h1 className="mt-1 font-exp text-[44px] font-black leading-none lg:text-[52px]">{answer}</h1>
             ) : (
               <h1 className="mt-1 font-exp text-[30px] font-black leading-none lg:text-[38px]">
-                🤫 정답은 아직 비밀
+                정답 미공개
               </h1>
             )}
           </div>
@@ -204,7 +211,7 @@ function ResultInner() {
         {!revealed && (
           <div className="flex flex-none flex-col gap-2 border-b border-line bg-hl px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[13px] font-bold leading-[1.5] text-ink">
-              단어를 맞히면 정답이 공개돼요. 리더보드는 미리 둘러볼 수 있어요 🤫
+              단어를 맞히면 정답과 다른 사람의 그림이 공개돼요.
             </p>
             <BtnLink href="/play" size="sm" className="flex-none">
               {played ? '이어서 그리기' : '오늘의 그림 그리기'}
@@ -217,7 +224,7 @@ function ResultInner() {
             <div className="px-6 py-16 text-center text-[14px] leading-[1.6] text-muted">
               {lb === null
                 ? '리더보드 불러오는 중…'
-                : '아직 참여한 사람이 없어요. 첫 참여자가 되어보세요!'}
+                : '아직 참여한 사람이 없어요.'}
             </div>
           ) : (
           <>
@@ -226,14 +233,20 @@ function ResultInner() {
             <SectionLabel className="px-5 pb-2 pt-[18px]">오늘의 TOP 3</SectionLabel>
             <div className="flex flex-col gap-[10px] px-5">
               {top3.map((e) => (
-                <PodiumRow key={e.rank} entry={e} onReact={onReact} />
+                <PodiumRow key={e.rank} entry={e} onReact={onReact} onOpenGallery={openGallery} />
               ))}
             </div>
 
             <SectionLabel className="px-5 pb-2 pt-[18px]">4위부터</SectionLabel>
             <div className="flex flex-col gap-[6px] px-5 pb-5">
               {rest.map((e) => (
-                <ListRow key={e.rank} entry={e} onReact={onReact} ref={e.me ? myRowRef : undefined} />
+                <ListRow
+                  key={e.rank}
+                  entry={e}
+                  onReact={onReact}
+                  onOpenGallery={openGallery}
+                  ref={e.me ? myRowRef : undefined}
+                />
               ))}
               {remaining > 0 && (
                 <Btn variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setLimit((n) => n + 100)}>
@@ -247,7 +260,13 @@ function ResultInner() {
           <div className="hidden lg:block">
             <div className="grid grid-cols-5 gap-3 p-8">
               {rows.slice(0, Math.max(limit, myRank + 6)).map((e) => (
-                <GridTile key={e.rank} entry={e} onReact={onReact} ref={e.me ? myTileRef : undefined} />
+                <GridTile
+                  key={e.rank}
+                  entry={e}
+                  onReact={onReact}
+                  onOpenGallery={openGallery}
+                  ref={e.me ? myTileRef : undefined}
+                />
               ))}
             </div>
             {remaining > 0 && (
@@ -333,6 +352,15 @@ function ResultInner() {
           </Link>
         </div>
       </div>
+
+      {gallery && (
+        <GalleryDialog
+          round={round}
+          targetId={gallery.id}
+          nick={gallery.nick}
+          onClose={() => setGallery(null)}
+        />
+      )}
     </div>
   )
 }

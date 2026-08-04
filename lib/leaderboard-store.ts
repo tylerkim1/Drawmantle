@@ -20,11 +20,16 @@ const nickKey = (round: number) => `lb:${round}:nick`
 const thumbKey = (round: number) => `lb:${round}:thumb`
 const attKey = (round: number) => `lb:${round}:att`
 const solvedKey = (round: number) => `lb:${round}:solved`
+/** 회차별·플레이어별 그림 목록 (제출 순서대로, 최대 MAX_GALLERY 장) */
+const galleryKey = (round: number, playerId: string) => `lb:${round}:g:${playerId}`
 const reactCountKey = (round: number) => `lb:${round}:rc`
 const reactVoterKey = (round: number, voterPub: string) => `lb:${round}:rv:${voterPub}`
 
 export type ReactionType = 'like' | 'wow'
 export const REACTION_TYPES: ReactionType[] = ['like', 'wow']
+
+/** 한 사람의 회차 갤러리에 보관할 그림 수 상한 */
+const MAX_GALLERY = 20
 
 /**
  * playerId 는 점수 제출·닉네임 변경에 쓰이는 비밀값이므로 절대 노출하지 않는다.
@@ -69,7 +74,11 @@ export async function setDisplayNick(round: number, playerId: string, nick: stri
   await redis.hset(nickKey(round), { [playerId]: nick })
 }
 
-/** 제출 1회 반영 — 기존 최고보다 높을 때만 갱신하고 순위/총원을 돌려준다. */
+/**
+ * 제출 1회 반영. 순위 점수는 최고점(gt)을 쓰지만, 리더보드에 걸리는 대표 그림은
+ * **마지막에 그린 그림**이다 — 그 그림으로 단어를 맞힌 셈이기 때문. 제출한 그림은
+ * 회차 갤러리에도 순서대로 쌓아 다른 사람이 전부 볼 수 있게 한다.
+ */
 export async function submitScore(
   round: number,
   playerId: string,
@@ -80,23 +89,56 @@ export async function submitScore(
 ): Promise<{ rank: number; total: number }> {
   if (!redis) return { rank: 1, total: 1 }
 
-  // 새 최고점일 때만 점수/썸네일/시도 횟수를 갱신(gt). 데이터가 작아 TTL 없이
-  // 두어도 무료 용량에 수년치가 들어가고, 제출당 Redis 명령 수도 아낄 수 있다.
-  const previous = await redis.zscore(zKey(round), playerId)
-  const isNewBest = previous == null || score > Number(previous)
-
+  // 데이터가 작아 TTL 없이 두어도 무료 용량에 수년치가 들어간다.
   await redis.zadd(zKey(round), { gt: true }, { score, member: playerId })
   await redis.hset(nickKey(round), { [playerId]: nick })
-  if (isNewBest) {
-    if (thumb) await redis.hset(thumbKey(round), { [playerId]: thumb })
-    if (attempt) await redis.hset(attKey(round), { [playerId]: attempt })
+  if (thumb) {
+    await redis.hset(thumbKey(round), { [playerId]: thumb })
+    await redis.rpush(galleryKey(round, playerId), JSON.stringify({ thumb, score }))
+    await redis.ltrim(galleryKey(round, playerId), -MAX_GALLERY, -1)
   }
+  if (attempt) await redis.hset(attKey(round), { [playerId]: attempt })
 
   const [rank, total] = await Promise.all([
     redis.zrevrank(zKey(round), playerId),
     redis.zcard(zKey(round)),
   ])
   return { rank: (rank ?? 0) + 1, total: total || 1 }
+}
+
+/**
+ * 공개 ID로 그 사람의 이번 회차 그림 전체를 가져온다(제출 순서대로).
+ * 정답을 맞힌 사람만 볼 수 있도록 호출부에서 통제한다.
+ */
+export async function getGallery(
+  round: number,
+  targetId: string,
+): Promise<{ nick: string; drawings: { thumb: string; score: number }[] }> {
+  if (!redis) return { nick: '', drawings: [] }
+
+  // 공개 ID는 해시라 역산이 안 되므로, 그 회차 참가자 중에서 해시가 맞는 사람을 찾는다.
+  const members = (await redis.zrange(zKey(round), 0, -1)) as string[]
+  const owner = members.find((m) => publicId(m) === targetId)
+  if (!owner) return { nick: '', drawings: [] }
+
+  const [raw, nick] = await Promise.all([
+    redis.lrange(galleryKey(round, owner), 0, -1) as Promise<unknown[]>,
+    redis.hget(nickKey(round), owner),
+  ])
+
+  const drawings = raw
+    .map((item) => {
+      try {
+        const parsed = typeof item === 'string' ? JSON.parse(item) : (item as Record<string, unknown>)
+        const thumb = typeof parsed?.thumb === 'string' ? parsed.thumb : null
+        return thumb ? { thumb, score: Number(parsed.score) || 0 } : null
+      } catch {
+        return null
+      }
+    })
+    .filter((d): d is { thumb: string; score: number } => d !== null)
+
+  return { nick: nick != null ? String(nick) : '익명', drawings }
 }
 
 /** 정답을 맞힌 사실을 기록한다 — 리더보드의 "맞힘 ✓" 표시용. */
