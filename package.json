@@ -1,6 +1,6 @@
 {
   "name": "drawmantle",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "//version": "버전 규칙과 변경 기록은 CHANGELOG.md 참고",
   "private": true,
   "scripts": {

@@ -11,6 +11,7 @@ import {
   type Stroke,
   type Tool,
 } from '@/components/draw-canvas'
+import { AttemptDialog } from '@/components/attempt-gallery'
 import { DrawTools } from '@/components/draw-tools'
 import {
   AlreadyPlayedScreen,
@@ -67,6 +68,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
   } | null>(null)
   const [thumb, setThumb] = useState<string | undefined>()
   const [showEmpty, setShowEmpty] = useState(false)
+  const [showAttempts, setShowAttempts] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [guess, setGuess] = useState('')
@@ -292,15 +294,26 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
                     </button>
                   </>
                 ) : (
-                  '정답 단어는 절대 보이지 않아요 🤫'
+                  '정답 단어는 절대 보이지 않아요'
                 )}
               </p>
-              <Link
-                href="/result"
-                className="mt-1 block text-center text-[11px] font-bold text-accent lg:hidden"
-              >
-                🏆 리더보드 보기
-              </Link>
+              <div className="mt-1 flex items-center justify-center gap-4 lg:hidden">
+                {attemptNo > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAttempts(true)}
+                    className="text-[11px] font-bold text-accent"
+                  >
+                    🖼 내 그림 {attemptNo}장
+                  </button>
+                )}
+                <Link
+                  href={isRank ? '/rank' : '/result'}
+                  className="text-[11px] font-bold text-accent"
+                >
+                  {isRank ? '🏅 내 랭크 보기' : '🏆 리더보드 보기'}
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -321,6 +334,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               rank={live?.rank ?? state.bestRank}
               total={live?.total ?? state.total}
               isRank={isRank}
+              history={state.history}
               onGuess={() => {
                 setWrong(null)
                 setPhase('guess')
@@ -340,6 +354,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               total={result.total}
               thumb={thumb}
               isRank={isRank}
+              history={state.history}
               onRedraw={() => setPhase('draw')}
               onGuess={() => {
                 setWrong(null)
@@ -371,6 +386,9 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
       </div>
 
       {showEmpty && <EmptyCanvasDialog onClose={() => setShowEmpty(false)} />}
+      {showAttempts && (
+        <AttemptDialog history={state.history} onClose={() => setShowAttempts(false)} />
+      )}
     </div>
   )
 }

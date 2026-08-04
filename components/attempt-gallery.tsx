@@ -1,0 +1,150 @@
+'use client'
+
+import { useEffect } from 'react'
+
+import { Btn } from '@/components/ui'
+import { band } from '@/lib/band'
+import { cx } from '@/lib/cx'
+import type { Attempt } from '@/lib/store'
+
+/** 그림 한 장 — 몇 번째 시도였고 몇 점이었는지. */
+function AttemptTile({
+  attempt,
+  index,
+  size,
+}: {
+  attempt: Attempt
+  index: number
+  size: 'sm' | 'md'
+}) {
+  return (
+    <div className={cx('flex-none', size === 'sm' ? 'w-[56px]' : 'w-[72px]')}>
+      <div className="relative aspect-square border border-line bg-paper">
+        {attempt.thumb ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={attempt.thumb}
+            alt={`${index + 1}번째 시도`}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          <span className="absolute inset-0 flex items-center justify-center text-[11px] text-muted">
+            —
+          </span>
+        )}
+        <span className="absolute left-0 top-0 bg-line px-[5px] py-px text-[10px] font-black text-card">
+          {index + 1}
+        </span>
+      </div>
+      <div
+        className={cx(
+          'mt-1 text-center font-exp font-black',
+          size === 'sm' ? 'text-[13px]' : 'text-[15px]',
+        )}
+        style={{ color: band(attempt.score).color }}
+      >
+        {attempt.score}
+      </div>
+    </div>
+  )
+}
+
+/** 격자로 펼쳐 보기 — 결과 페이지·다이얼로그용. */
+export function AttemptGrid({ history }: { history: Attempt[] }) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      {history.map((attempt, i) => (
+        <AttemptTile key={i} attempt={attempt} index={i} size="md" />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * 가로로 훑어보는 띠 — 그리는 중 사이드 패널처럼 좁은 곳에 쓴다.
+ * 최근 것이 먼저 보이도록 역순으로 놓는다.
+ */
+export function AttemptStrip({ history, className }: { history: Attempt[]; className?: string }) {
+  if (history.length === 0) return null
+  const recent = [...history].reverse()
+  return (
+    <div className={className}>
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] font-extrabold tracking-[2px] text-muted">내 그림</div>
+        <div className="text-[11px] font-bold text-muted">{history.length}장</div>
+      </div>
+      <div className="scroll-y mt-2 flex gap-2 overflow-x-auto pb-1">
+        {recent.map((attempt, i) => (
+          <AttemptTile
+            key={i}
+            attempt={attempt}
+            index={history.length - 1 - i}
+            size="sm"
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** 모바일에서 그리는 중에 여는 전체 보기. */
+export function AttemptDialog({
+  history,
+  onClose,
+}: {
+  history: Attempt[]
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-5"
+      style={{ background: 'color-mix(in srgb, var(--ink) 35%, transparent)' }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="이번 회차 내 그림"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[82dvh] w-full max-w-[460px] animate-dm-pop overflow-y-auto border border-line bg-card p-6 shadow-block"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-line pb-3">
+          <div>
+            <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
+              이번 회차 내 그림
+            </div>
+            <div className="mt-1 font-exp text-[20px] font-black">{history.length}번 시도</div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="flex-none text-[13px] font-bold text-accent"
+          >
+            닫기 ✕
+          </button>
+        </div>
+
+        {history.length === 0 ? (
+          <div className="py-12 text-center text-[14px] text-muted">아직 제출한 그림이 없어요.</div>
+        ) : (
+          <div className="mt-4">
+            <AttemptGrid history={history} />
+          </div>
+        )}
+
+        <Btn size="sm" className="mt-5 w-full" onClick={onClose}>
+          계속 그리기
+        </Btn>
+      </div>
+    </div>
+  )
+}

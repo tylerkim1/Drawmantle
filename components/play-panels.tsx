@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 
+import { AttemptStrip } from '@/components/attempt-gallery'
 import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
 import { rankCategoryForRound } from '@/lib/rank-words'
 import { GUESS_LIMIT, formatCountdown, hintsForRound, msUntilNextRound } from '@/lib/rounds'
+import type { Attempt } from '@/lib/store'
 
 /* ── 패널 공통 껍데기 ───────────────────────────────────────────
    모바일에서는 화면 전체, 데스크톱에서는 오른쪽 레일 카드로 쓰인다.
@@ -84,6 +86,7 @@ export function FeedbackPanel({
   total,
   thumb,
   isRank = false,
+  history = [],
   onRedraw,
   onGuess,
 }: {
@@ -95,6 +98,7 @@ export function FeedbackPanel({
   total: number
   thumb?: string
   isRank?: boolean
+  history?: Attempt[]
   onRedraw: () => void
   onGuess: () => void
 }) {
@@ -140,6 +144,8 @@ export function FeedbackPanel({
                 : ' · 그대로예요'}
           </p>
         )}
+
+        <AttemptStrip history={history} className="mt-4" />
 
         {isRank ? (
           <p className="pretty mt-4 border border-line bg-field px-4 py-[10px] text-[13px] font-bold leading-[1.5] text-muted">
@@ -411,6 +417,7 @@ export function DrawSidePanel({
   rank,
   total,
   isRank = false,
+  history = [],
   onGuess,
 }: {
   round: number
@@ -419,6 +426,7 @@ export function DrawSidePanel({
   rank: number
   total: number
   isRank?: boolean
+  history?: Attempt[]
   onGuess: () => void
 }) {
   const b = band(best)
@@ -438,11 +446,13 @@ export function DrawSidePanel({
         <div className="mt-2 text-[12px] font-bold text-muted">글자 수·초성 힌트는 없어요</div>
       )}
 
+      <AttemptStrip history={history} className="mt-5" />
+
       <div className="mt-auto">
         <div className="text-[13px] font-bold text-muted">내 최고 유사도</div>
         {best > 0 ? (
           <>
-            <div className="font-exp text-[96px] font-black leading-[.85]" style={{ color: b.color }}>
+            <div className="font-exp text-[72px] font-black leading-[.85]" style={{ color: b.color }}>
               {best}
             </div>
           </>
