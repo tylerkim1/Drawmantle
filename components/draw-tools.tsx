@@ -9,6 +9,7 @@ const WIDTH_LABEL: Record<PenWidth, string> = { 1: '가늘게', 2: '보통', 3: 
 function ToolBtn({
   active,
   label,
+  shortcut,
   onClick,
   disabled,
   size,
@@ -16,6 +17,8 @@ function ToolBtn({
 }: {
   active?: boolean
   label: string
+  /** 키보드 단축키 — 버튼 구석에 작게 표시한다. */
+  shortcut?: string
   onClick: () => void
   disabled?: boolean
   size: number
@@ -26,17 +29,25 @@ function ToolBtn({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      title={label}
-      aria-label={label}
+      title={shortcut ? `${label} (${shortcut.toUpperCase()})` : label}
+      aria-label={shortcut ? `${label}, 단축키 ${shortcut.toUpperCase()}` : label}
       aria-pressed={active}
       style={{ width: size, height: size }}
       className={cx(
-        'flex flex-none items-center justify-center border transition',
+        'relative flex flex-none items-center justify-center border transition',
         active ? 'border-accent bg-hl' : 'border-line bg-card',
         disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer active:translate-y-px',
       )}
     >
       {children}
+      {shortcut && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute bottom-[1px] right-[3px] hidden text-[9px] font-extrabold leading-none text-muted lg:block"
+        >
+          {shortcut.toUpperCase()}
+        </span>
+      )}
     </button>
   )
 }
@@ -149,10 +160,10 @@ export function DrawTools({
 
   const actions = (
     <>
-      <ToolBtn size={size} label="되돌리기" onClick={onUndo} disabled={!canUndo}>
+      <ToolBtn size={size} label="되돌리기" shortcut="z" onClick={onUndo} disabled={!canUndo}>
         <UndoIcon />
       </ToolBtn>
-      <ToolBtn size={size} label="전체 지우기" onClick={onClear} disabled={!canUndo}>
+      <ToolBtn size={size} label="전체 지우기" shortcut="c" onClick={onClear} disabled={!canUndo}>
         <span className="text-[11px] font-extrabold text-muted">CLR</span>
       </ToolBtn>
     </>

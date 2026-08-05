@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from 'react'
 
-import { Btn } from '@/components/ui'
 import { GUESS_LIMIT } from '@/lib/rounds'
 
 const RULES: [string, string][] = [
   ['01', '오늘의 단어가 무엇일지 상상해서 그림을 그려요. 단어는 알려주지 않고, 카테고리만 알려줘요.'],
-  ['02', 'AI가 그림과 정답 단어의 유사도를 1~100으로 매겨줘요. 점수와 함께 "정답에 가까운 그림인지" 방향도 알려줘요.'],
+  ['02', 'AI가 그림과 정답 단어가 얼마나 닮았는지 1~100으로 매겨줘요.'],
   ['03', '몇 번이든 다시 그릴 수 있어요. 가장 높은 점수가 내 기록이 돼요.'],
   ['04', `감이 오면 단어를 입력해 맞혀요. 맞히기는 하루 ${GUESS_LIMIT}번까지예요.`],
   ['05', '맞히면 정답이 공개되고, 다른 사람들의 그림도 볼 수 있어요.'],
@@ -84,9 +83,6 @@ export function HowToPlayButton() {
               새로운 단어로 바뀌어요.
             </p>
 
-            <Btn size="sm" className="mt-5 w-full" onClick={() => setOpen(false)}>
-              알겠어요
-            </Btn>
           </div>
         </div>
       )}

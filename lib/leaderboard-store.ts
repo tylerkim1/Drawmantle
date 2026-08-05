@@ -346,32 +346,43 @@ export async function getRank(
 }
 
 /**
- * 그림에 반응 남기기. 대상은 공개 ID(해시)로 지목하고, 한 사람이 같은 그림에
- * 같은 반응을 두 번 누를 수 없다(HSETNX). 자기 그림에는 반응할 수 없다.
+ * 그림에 반응을 남기거나 되돌린다(토글). 대상은 공개 ID(해시)로 지목하며,
+ * 한 사람이 같은 그림에 같은 반응을 여러 번 쌓을 수는 없다. 자기 그림에는 못 누른다.
  */
 export async function react(
   round: number,
   voterPlayerId: string,
   targetId: string,
   type: ReactionType,
-): Promise<{ ok: boolean; like: number; wow: number }> {
-  if (!redis) return { ok: false, like: 0, wow: 0 }
+): Promise<{ ok: boolean; active: boolean; like: number; wow: number }> {
+  if (!redis) return { ok: false, active: false, like: 0, wow: 0 }
 
   const voterPub = publicId(voterPlayerId)
-  if (voterPub === targetId) return { ok: false, like: 0, wow: 0 }
+  if (voterPub === targetId) return { ok: false, active: false, like: 0, wow: 0 }
 
-  const isNew = await redis.hsetnx(reactVoterKey(round, voterPub), `${targetId}:${type}`, 1)
-  if (isNew) {
-    await redis.hincrby(reactCountKey(round), `${targetId}:${type}`, 1)
+  const field = `${targetId}:${type}`
+  const claimed = await redis.hsetnx(reactVoterKey(round, voterPub), field, 1)
+
+  let active: boolean
+  if (claimed) {
+    await redis.hincrby(reactCountKey(round), field, 1)
+    active = true
+  } else {
+    // 이미 눌러둔 반응 — 다시 누르면 취소한다.
+    await redis.hdel(reactVoterKey(round, voterPub), field)
+    const left = await redis.hincrby(reactCountKey(round), field, -1)
+    if (Number(left) < 0) await redis.hset(reactCountKey(round), { [field]: 0 })
+    active = false
   }
 
   const counts = await redis.hmget(reactCountKey(round), `${targetId}:like`, `${targetId}:wow`)
-  const at = (raw: unknown, index: number, field: string): number => {
-    const value = Array.isArray(raw) ? raw[index] : (raw as Record<string, unknown> | null)?.[field]
-    return value != null ? Number(value) : 0
+  const at = (raw: unknown, index: number, key: string): number => {
+    const value = Array.isArray(raw) ? raw[index] : (raw as Record<string, unknown> | null)?.[key]
+    return Math.max(0, value != null ? Number(value) : 0)
   }
   return {
     ok: true,
+    active,
     like: at(counts, 0, `${targetId}:like`),
     wow: at(counts, 1, `${targetId}:wow`),
   }

@@ -8,7 +8,9 @@ export const runtime = 'nodejs'
 /** 리더보드 그림에 반응(👍/😲) 남기기 — 같은 그림·같은 반응은 1인 1회. */
 export async function POST(
   req: Request,
-): Promise<NextResponse<{ ok: boolean; like?: number; wow?: number; error?: string }>> {
+): Promise<
+  NextResponse<{ ok: boolean; active?: boolean; like?: number; wow?: number; error?: string }>
+> {
   let body: { round?: unknown; playerId?: unknown; target?: unknown; type?: unknown }
   try {
     body = (await req.json()) as typeof body

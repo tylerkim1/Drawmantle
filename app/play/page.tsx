@@ -126,6 +126,25 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
     }
   }, [round, state.attempts, state.history, update, mode])
 
+  /* ── 단축키 — 그리는 중에만, 입력창에 타이핑할 땐 무시 ──── */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (phase !== 'draw' || e.metaKey || e.ctrlKey || e.altKey) return
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      const key = e.key.toLowerCase()
+      if (key === 'z') {
+        e.preventDefault()
+        canvasRef.current?.undo()
+      } else if (key === 'c') {
+        e.preventDefault()
+        canvasRef.current?.clear()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase])
+
   /* ── 단어 힌트 열람 — 연 것은 회차 동안 계속 보인다 ─────── */
   const openHint = useCallback(
     (index: number) => {
@@ -250,7 +269,12 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
                   tool={tool}
                   width={width}
                   theme={theme}
-                  onChange={setStrokeCount}
+                  onChange={(count) => {
+                    setStrokeCount(count)
+                    // 데스크톱은 피드백을 보면서도 캔버스를 계속 만질 수 있다.
+                    // 다시 그리기 시작하면 오른쪽 패널도 그리기 상태로 되돌린다.
+                    if (phase === 'feedback') setPhase('draw')
+                  }}
                 />
                 {strokeCount === 0 && (
                   <span className="pointer-events-none absolute bottom-2 left-[10px] bg-paper px-[6px] py-[2px] text-[10px] font-bold tracking-[1px] text-muted">

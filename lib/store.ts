@@ -64,8 +64,8 @@ export function writeRound(state: RoundState, mode: Mode = 'normal') {
 }
 
 /**
- * 리더보드에 표시할 내 닉네임. 한 번 정하면 바꿀 수 없고 계속 쓴다.
- * 아직 안 정했으면 '' 를 돌려준다(닉네임 게이트가 입력을 받는다).
+ * 리더보드에 표시할 내 닉네임. 아직 안 정했으면 '' 를 돌려준다
+ * (닉네임 게이트가 입력을 받고, 홈에서 언제든 바꿀 수 있다).
  */
 export function getNickname(): string {
   if (typeof window === 'undefined') return ''
@@ -83,16 +83,6 @@ export function setNickname(nick: string) {
     window.localStorage.setItem(`${NS}:nick`, nick)
   } catch {
     /* 저장 실패해도 진행은 계속 */
-  }
-}
-
-/** 닉네임 재설정용 — 지우면 그리기 페이지의 닉네임 게이트가 다시 묻는다. */
-export function clearNickname() {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.removeItem(`${NS}:nick`)
-  } catch {
-    /* noop */
   }
 }
 

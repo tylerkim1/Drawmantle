@@ -190,13 +190,17 @@ export function FeedbackPanel({
 
       <div className="flex-none border-t border-line px-6 pb-4 pt-3">
         <div className="flex gap-[10px]">
-          <Btn variant="ghost" size="sm" className="flex-1 text-[15px]" onClick={onRedraw}>
+          {/* 데스크톱은 왼쪽 캔버스를 그대로 이어 그릴 수 있어 이 버튼이 필요 없다. */}
+          <Btn variant="ghost" size="sm" className="flex-1 text-[15px] lg:hidden" onClick={onRedraw}>
             다시 그리기
           </Btn>
           <Btn size="sm" className="flex-1 text-[15px]" onClick={onGuess}>
             단어 맞히기
           </Btn>
         </div>
+        <p className="mt-2 hidden text-center text-[11px] text-muted lg:block">
+          왼쪽 캔버스를 이어 그리면 바로 다시 제출할 수 있어요
+        </p>
         {!isRank && (
           <BtnLink href="/result" variant="ghost" size="sm" className="mt-2 block w-full text-[14px]">
             🏆 리더보드 보기

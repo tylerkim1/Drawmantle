@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { HowToPlayButton } from '@/components/how-to-play'
-import { BtnLink, Shell } from '@/components/ui'
+import { NicknameForm } from '@/components/nickname-gate'
+import { Btn, BtnLink, Shell } from '@/components/ui'
 import { band } from '@/lib/band'
 import { formatCountdown, formatHeaderDate, msUntilNextRound, todayRound } from '@/lib/rounds'
-import { clearNickname, useNickname, useRoundState } from '@/lib/store'
+import { getPlayerId, useNickname, useRoundState } from '@/lib/store'
 
 const STEPS = [
   ['01', <>
@@ -19,14 +20,31 @@ const STEPS = [
 ] as const
 
 export default function LandingPage() {
-  const router = useRouter()
   const [round] = useState(() => todayRound())
   const { state, ready } = useRoundState(round)
   const nick = useNickname()
+  const [renaming, setRenaming] = useState(false)
   const today = new Date()
 
   const played = ready && state.attempts > 0
   const solved = ready && state.solved
+
+  // 저장된 순위는 제출 순간의 값이라, 남이 점수를 내면 금방 낡는다.
+  // 리더보드에서 지금 값을 받아 와 결과 화면과 어긋나지 않게 한다.
+  const [live, setLive] = useState<{ rank: number; total: number } | null>(null)
+  useEffect(() => {
+    if (!played) return
+    let cancelled = false
+    fetch(`/api/leaderboard?round=${round}&playerId=${encodeURIComponent(getPlayerId())}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.me) setLive({ rank: d.me.rank, total: d.total })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [round, played, state.best])
 
   return (
     <Shell panelClassName="lg:max-w-[1080px] lg:flex-row lg:h-[620px]">
@@ -66,7 +84,14 @@ export default function LandingPage() {
         </ol>
 
         <div className="mt-auto pt-6 lg:mt-7 lg:pt-0">
-          {played ? <ResumeBlock solved={solved} best={state.best} rank={state.bestRank} total={state.total} /> : null}
+          {played ? (
+            <ResumeBlock
+              solved={solved}
+              best={state.best}
+              rank={live?.rank ?? state.bestRank}
+              total={live?.total ?? state.total}
+            />
+          ) : null}
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
             <BtnLink
@@ -97,10 +122,7 @@ export default function LandingPage() {
           {nick && (
             <button
               type="button"
-              onClick={() => {
-                clearNickname()
-                router.push('/play')
-              }}
+              onClick={() => setRenaming(true)}
               className="mt-3 text-[12px] font-bold text-muted underline-offset-2 hover:underline"
             >
               ✏️ 닉네임 바꾸기 · <b className="text-ink">{nick}</b>
@@ -124,6 +146,32 @@ export default function LandingPage() {
         </svg>
         <span className="absolute bottom-4 text-[12px] font-bold text-muted">오늘의 정답은 비밀 🤫</span>
       </div>
+      {renaming && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-6"
+          style={{ background: 'color-mix(in srgb, var(--ink) 35%, transparent)' }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="닉네임 바꾸기"
+          onClick={() => setRenaming(false)}
+        >
+          <div
+            className="w-full max-w-[400px] animate-dm-pop border border-line bg-card p-7 shadow-block"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[11px] font-extrabold tracking-[2px] text-accent">닉네임 바꾸기</div>
+            <p className="pretty mt-2 text-[14px] leading-[1.5] text-muted">
+              리더보드에 표시될 이름이에요. 지금까지의 기록은 그대로 남아요.
+            </p>
+            <NicknameForm
+              initial={nick}
+              submitLabel="이 이름으로 바꾸기"
+              onSaved={() => setRenaming(false)}
+              onCancel={() => setRenaming(false)}
+            />
+          </div>
+        </div>
+      )}
     </Shell>
   )
 }

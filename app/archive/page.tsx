@@ -77,21 +77,37 @@ function ArchiveCard({
   const b = played ? band(state!.best) : null
 
   if (ready && !played) {
-    return (
-      <Link
-        href="/play"
-        className="flex items-center gap-[14px] border border-dashed border-line px-4 py-[14px] text-ink no-underline opacity-60 hover:no-underline hover:opacity-100"
-      >
+    // 지난 회차는 다시 플레이할 수 없다 — 눌러도 오늘 게임으로 가버리므로 아예 잠근다.
+    const body = (
+      <>
         <div className="flex h-[56px] w-[56px] flex-none items-center justify-center border border-line bg-field text-muted">
           ?
         </div>
         <div className="flex-1">
           <div className="font-exp text-[17px] font-black">#{round}</div>
           <div className="text-[13px] font-bold text-muted">
-            {isToday ? '오늘 · 미플레이' : `${formatShortDate(dateForRound(round))} · 미플레이`}
+            {isToday ? '오늘 · 미플레이' : `${formatShortDate(dateForRound(round))} · 놓친 회차`}
           </div>
         </div>
-        <span className="text-[12px] font-extrabold text-accent">플레이 →</span>
+        <span className={cx('text-[12px] font-extrabold', isToday ? 'text-accent' : 'text-muted')}>
+          {isToday ? '플레이 →' : '지나감'}
+        </span>
+      </>
+    )
+
+    if (!isToday) {
+      return (
+        <div className="flex items-center gap-[14px] border border-dashed border-line px-4 py-[14px] opacity-50">
+          {body}
+        </div>
+      )
+    }
+    return (
+      <Link
+        href="/play"
+        className="flex items-center gap-[14px] border border-dashed border-line px-4 py-[14px] text-ink no-underline opacity-60 hover:no-underline hover:opacity-100"
+      >
+        {body}
       </Link>
     )
   }

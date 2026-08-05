@@ -62,7 +62,8 @@ function ReactChips({
   onReact?: ReactHandler
   className?: string
 }) {
-  if (!entry.id) return null
+  // 아직 못 본 그림(가려진 상태)에는 반응할 수 없다.
+  if (!entry.id || entry.hidden) return null
   const chips: { type: 'like' | 'wow'; emoji: string; count: number; pressed: boolean }[] = [
     { type: 'like', emoji: '👍', count: entry.like ?? 0, pressed: !!entry.myLike },
     { type: 'wow', emoji: '😲', count: entry.wow ?? 0, pressed: !!entry.myWow },
@@ -70,14 +71,18 @@ function ReactChips({
   return (
     <div className={cx('flex gap-1', className)}>
       {chips.map((chip) => {
-        const clickable = !!onReact && !entry.me && !chip.pressed
+        // 누른 반응은 다시 눌러 취소할 수 있다.
+        const clickable = !!onReact && !entry.me
+        const label = chip.type === 'like' ? '좋아요' : '놀라워요'
         return (
           <button
             key={chip.type}
             type="button"
             disabled={!clickable}
             onClick={() => onReact?.(entry, chip.type)}
-            aria-label={chip.type === 'like' ? '좋아요' : '놀라워요'}
+            aria-pressed={chip.pressed}
+            aria-label={chip.pressed ? `${label} 취소` : label}
+            title={clickable ? (chip.pressed ? `${label} 취소` : label) : label}
             className={cx(
               'flex items-center gap-[3px] border px-[6px] py-px text-[11px] font-bold leading-[1.4]',
               chip.pressed ? 'border-accent bg-hl text-accent' : 'border-line bg-card text-ink',

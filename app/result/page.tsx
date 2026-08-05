@@ -109,15 +109,19 @@ function ResultInner() {
   /* ── 반응(👍/😲) — 낙관적 갱신 후 서버 기록 ─────────────── */
   const onReact = useMemo(() => {
     return (entry: Entry, type: 'like' | 'wow') => {
-      if (!entry.id || entry.me) return
-      if (type === 'like' ? entry.myLike : entry.myWow) return
+      if (!entry.id || entry.me || entry.hidden) return
+      // 이미 누른 반응이면 취소 — 화면을 먼저 바꾸고 서버에 알린다.
+      const undo = type === 'like' ? !!entry.myLike : !!entry.myWow
+      const field = `${entry.id}:${type}`
       setLb((prev) => {
         if (!prev) return prev
         return {
           ...prev,
-          myReactions: [...(prev.myReactions ?? []), `${entry.id}:${type}`],
+          myReactions: undo
+            ? (prev.myReactions ?? []).filter((f) => f !== field)
+            : [...(prev.myReactions ?? []), field],
           entries: prev.entries.map((e) =>
-            e.id === entry.id ? { ...e, [type]: (e[type] ?? 0) + 1 } : e,
+            e.id === entry.id ? { ...e, [type]: Math.max(0, (e[type] ?? 0) + (undo ? -1 : 1)) } : e,
           ),
         }
       })

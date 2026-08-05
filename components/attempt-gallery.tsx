@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react'
 
-import { Btn } from '@/components/ui'
 import { band } from '@/lib/band'
 import { cx } from '@/lib/cx'
 import type { Attempt } from '@/lib/store'
@@ -143,9 +142,6 @@ export function AttemptDialog({
           </div>
         )}
 
-        <Btn size="sm" className="mt-5 w-full" onClick={onClose}>
-          계속 그리기
-        </Btn>
       </div>
     </div>
   )
