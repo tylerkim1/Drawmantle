@@ -132,20 +132,26 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
     }
   }, [round, state.attempts, state.history, update, mode, practice])
 
-  /* ── 단축키 — 그리는 중에만, 입력창에 타이핑할 땐 무시 ──── */
+  /* ── 단축키 — 캔버스를 만질 수 있는 동안, 입력창엔 양보 ──── */
   useEffect(() => {
+    // 피드백을 보는 중에도 캔버스는 살아 있다(데스크톱). 마우스로 고치는 게
+    // 되는데 단축키만 막히면 안 되니 draw·feedback 둘 다에서 듣는다.
+    if (phase !== 'draw' && phase !== 'feedback') return
     const onKey = (e: KeyboardEvent) => {
-      if (phase !== 'draw' || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
-      const key = e.key.toLowerCase()
-      if (key === 'z') {
-        e.preventDefault()
-        canvasRef.current?.undo()
-      } else if (key === 'c') {
-        e.preventDefault()
-        canvasRef.current?.clear()
-      }
+      // 다이얼로그(도움말·시도 기록)가 떠 있으면 뒤의 캔버스를 건드리지 않는다.
+      if (document.querySelector('[role="dialog"]')) return
+      // 한글 입력기가 켜져 있으면 e.key 가 'ㅋ'·'Process' 로 와서 못 알아본다.
+      // 물리 키 위치인 e.code 를 먼저 보고, 없을 때만 e.key 로 떨어진다.
+      const key = e.code === 'KeyZ' || e.code === 'KeyC' ? e.code[3].toLowerCase() : e.key.toLowerCase()
+      if (key !== 'z' && key !== 'c') return
+      e.preventDefault()
+      if (key === 'z') canvasRef.current?.undo()
+      else canvasRef.current?.clear()
+      // 캔버스를 고치기 시작한 것이므로 오른쪽 패널도 그리기로 되돌린다.
+      setPhase('draw')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
