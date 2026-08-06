@@ -1,24 +1,19 @@
 name: Keep SketchCLIP Space warm
 
-# 무료 ZeroGPU 는 요청이 있을 때만 GPU 를 잠깐 빌려준다. 컨테이너만 깨워두면
-# GPU 경로는 식어서, 잠시 텀이 생긴 뒤 첫 채점이 20~45초씩 걸린다.
-# 그래서 (1) 컨테이너 핑과 (2) 실제 채점 1회를 같이 돌려 GPU 쪽도 붙잡아 둔다.
+# 컨테이너가 유휴로 잠들지 않게만 깨워 둔다.
 #
-# GPU 예열에는 Space 와 같은 SCORE_SHARED_SECRET 이 필요하다 —
-# 저장소 Settings → Secrets and variables → Actions 에 같은 이름으로 넣어두면 된다.
-# (없으면 예열 단계는 조용히 건너뛴다)
+# 예전에는 여기서 실제 채점을 1회 돌려 GPU 경로까지 예열했는데, 그 호출이
+# ZeroGPU 무료 일일 할당량을 그대로 깎아 먹었다. GitHub 예약 실행은 2~3시간
+# 간격으로 밀리기까지 해서 예열 효과는 거의 없고 할당량만 잃는 거래였다.
 
 on:
   schedule:
-    - cron: '*/10 * * * *' # 10분마다 (GitHub 사정으로 실제 간격은 더 늘어날 수 있음)
+    - cron: '0 */3 * * *' # 3시간마다 (GitHub 예약 실행은 어차피 이 정도로 밀린다)
   workflow_dispatch: {} # 수동 실행 버튼
 
 concurrency:
   group: keep-warm
   cancel-in-progress: true
-
-env:
-  SPACE: https://tylerkim129-drawmantle-sketchclip.hf.space
 
 jobs:
   ping:
@@ -27,32 +22,5 @@ jobs:
       - name: Wake the container
         run: |
           curl -sS -m 60 -o /dev/null \
-            -w 'root status=%{http_code} time=%{time_total}s\n' "$SPACE/" || true
-
-      - name: Warm the GPU with one real scoring call
-        env:
-          SECRET: ${{ secrets.SCORE_SHARED_SECRET }}
-        run: |
-          if [ -z "$SECRET" ]; then
-            echo "SCORE_SHARED_SECRET 이 없어 GPU 예열을 건너뜁니다."
-            exit 0
-          fi
-
-          # 32x32 대각선 한 줄짜리 최소 이미지 — 채점 경로만 밟으면 되므로 내용은 중요하지 않다.
-          IMG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAdElEQVR4nO3WyxGAIAwE0PTftDZAyP70oHDfvGGAhLoeXnWAXwJVSXVdK2i0hVLGrkrEGEr4xpw3DSjsGGhSNoiYZnAZweADpCHtmjHUo4MN4/5hhveIAMPuBJORaGdbI9STeyM3WBojOh1Xxid/FQd4GbgBId+44gHWSI4AAAAASUVORK5CYII='
-
-          BODY=$(jq -nc --arg img "$IMG" --arg secret "$SECRET" \
-            '{data: [$img, "[\"circle\"]", "circle", $secret]}')
-
-          EVENT=$(curl -sS -m 60 -X POST -H 'content-type: application/json' \
-            -d "$BODY" "$SPACE/gradio_api/call/score" | jq -r '.event_id // empty')
-
-          if [ -z "$EVENT" ]; then
-            echo "요청이 접수되지 않았습니다 (Space 가 아직 준비 중일 수 있음)."
-            exit 0
-          fi
-
-          START=$(date +%s)
-          RESULT=$(curl -sS -m 180 -N "$SPACE/gradio_api/call/score/$EVENT" \
-            | grep -m1 -oE '"score": *[0-9]+' || true)
-          echo "gpu warm: ${RESULT:-결과 없음} ($(( $(date +%s) - START ))s)"
+            -w 'root status=%{http_code} time=%{time_total}s\n' \
+            https://tylerkim129-drawmantle-sketchclip.hf.space/ || true

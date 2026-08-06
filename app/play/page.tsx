@@ -110,7 +110,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
         }),
       })
       if (res.status === 429) {
-        setError('지금 채점 대기열이 밀려 있어요. 잠시 후 다시 제출해 주세요.')
+        setError('지금 채점이 밀려 있어요. 조금 뒤에 다시 제출해 주세요.')
         setPhase('draw')
         return
       }

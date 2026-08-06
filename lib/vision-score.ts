@@ -33,6 +33,14 @@ export class GpuBusyError extends Error {
   }
 }
 
+/** ZeroGPU 무료 일일 할당량이 바닥난 경우. */
+class GpuQuotaError extends Error {
+  constructor() {
+    super('ZeroGPU daily quota exhausted')
+    this.name = 'GpuQuotaError'
+  }
+}
+
 type SketchClipResult = {
   score: number
   /** 그림·정답 단어 임베딩의 코사인 유사도 (점수의 근거) */
@@ -239,14 +247,14 @@ async function remoteScore(
   image: string,
   candidates: string[],
   target: string,
+  useToken = true,
 ): Promise<SketchClipResult> {
   const base = REMOTE_ENDPOINT!.replace(/\/$/, '')
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
   try {
-    const auth: Record<string, string> = HF_TOKEN
-      ? { authorization: `Bearer ${HF_TOKEN}` }
-      : {}
+    const auth: Record<string, string> =
+      useToken && HF_TOKEN ? { authorization: `Bearer ${HF_TOKEN}` } : {}
     const started = await fetch(`${base}/gradio_api/call/score`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...auth },
@@ -276,6 +284,8 @@ async function remoteScore(
       const message = String((payload as { error: string }).error)
       // ZeroGPU 대기열이 밀렸을 때 — 모델 문제가 아니라 잠시 후면 되는 상황.
       if (/no gpu was available/i.test(message)) throw new GpuBusyError()
+      // 토큰 계정의 하루치 GPU 할당량이 바닥났을 때.
+      if (/exceeded your free zerogpu quota/i.test(message)) throw new GpuQuotaError()
       throw new Error(`SketchCLIP error: ${message}`)
     }
     return payload as SketchClipResult
@@ -296,7 +306,17 @@ export async function visionScore(
 ): Promise<SketchClipResult> {
   const target = isRank ? rankVisionLabelForRound(round) : visionLabelForRound(round)
   if (REMOTE_ENDPOINT) {
-    return remoteScore(dataUrl, [target], target)
+    try {
+      return await remoteScore(dataUrl, [target], target)
+    } catch (error) {
+      // 토큰 계정의 하루 할당량이 끝났으면 익명으로 한 번 더 — 우선순위는 낮지만
+      // 별도 대기열이라 대개는 채점이 된다. 게임이 멈추는 것보다 낫다.
+      if (error instanceof GpuQuotaError && HF_TOKEN) {
+        console.warn('ZeroGPU quota exhausted for the token — retrying anonymously')
+        return await remoteScore(dataUrl, [target], target, false)
+      }
+      throw error
+    }
   }
   const worker = await getWorker()
   const result = await worker.request(dataUrl, [target], target)

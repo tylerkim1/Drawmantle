@@ -41,7 +41,9 @@ inference = Inference()
 _gpu_lock = threading.Lock()
 
 
-@spaces.GPU(duration=30)
+# ZeroGPU 는 여기 적은 시간만큼을 무료 할당량에서 미리 예약한다. 실제 채점은 1~2초라
+# 30초를 잡아두면 하루 몇십 번 만에 할당량이 바닥난다. 넉넉하되 짧게 잡는다.
+@spaces.GPU(duration=15)
 def _score_on_gpu(image: str, candidates: list, target: str) -> dict:
     with _gpu_lock:
         inference.model.to("cuda")
