@@ -48,12 +48,22 @@ function AttemptTile({
   )
 }
 
+/**
+ * 유사도가 높은 순으로 세우되, 뱃지의 번호는 원래 몇 번째 시도였는지를 유지한다.
+ * 같은 점수면 먼저 그린 쪽이 앞이다.
+ */
+export function byScore<T>(items: T[], score: (item: T) => number): { item: T; index: number }[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => score(b.item) - score(a.item) || a.index - b.index)
+}
+
 /** 격자로 펼쳐 보기 — 결과 페이지·다이얼로그용. */
 export function AttemptGrid({ history }: { history: Attempt[] }) {
   return (
     <div className="flex flex-wrap gap-3">
-      {history.map((attempt, i) => (
-        <AttemptTile key={i} attempt={attempt} index={i} size="md" />
+      {byScore(history, (h) => h.score).map(({ item, index }) => (
+        <AttemptTile key={index} attempt={item} index={index} size="md" />
       ))}
     </div>
   )
@@ -123,6 +133,7 @@ export function AttemptDialog({
               이번 회차 내 그림
             </div>
             <div className="mt-1 font-exp text-[20px] font-black">{history.length}번 시도</div>
+            <div className="mt-[2px] text-[11px] text-muted">유사도 높은 순 · 번호는 시도 순서</div>
           </div>
           <button
             type="button"

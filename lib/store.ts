@@ -55,10 +55,23 @@ export function readRound(round: number, mode: Mode = 'normal'): RoundState {
 
 export function writeRound(state: RoundState, mode: Mode = 'normal') {
   if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(key(state.round, mode), JSON.stringify(state))
-  } catch {
-    // 용량 초과 등 — 저장 실패해도 플레이는 계속된다.
+  const k = key(state.round, mode)
+  // 용량이 모자라면 통째로 저장에 실패해 시도 기록이 그대로 날아간다.
+  // 점수·횟수는 지키고 오래된 그림부터 버리며 다시 시도한다 — 20장 넘게 그린
+  // 회차에서 앞부분이 잘려 보이던 원인.
+  let keep = state.history.length
+  for (;;) {
+    const trimmed =
+      keep >= state.history.length
+        ? state
+        : { ...state, history: state.history.map((a, i) => (i < state.history.length - keep ? { ...a, thumb: undefined } : a)) }
+    try {
+      window.localStorage.setItem(k, JSON.stringify(trimmed))
+      break
+    } catch {
+      if (keep <= 0) break
+      keep = keep > 8 ? Math.floor(keep / 2) : 0
+    }
   }
   window.dispatchEvent(new CustomEvent('drawmantle:changed', { detail: state.round }))
 }

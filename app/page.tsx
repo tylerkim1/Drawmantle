@@ -47,7 +47,9 @@ export default function LandingPage() {
   }, [round, played, state.best])
 
   return (
-    <Shell panelClassName="lg:max-w-[1080px] lg:flex-row lg:h-[620px]">
+    // 620px 은 최소 높이다. 정답을 맞히면 왼쪽에 기록 블록이 하나 더 붙는데,
+    // 고정 높이로 두면 그만큼이 카드 밖으로 흘러넘친다.
+    <Shell panelClassName="lg:max-w-[1080px] lg:flex-row lg:!min-h-[620px]">
       {/* ── 왼쪽(데스크톱) / 전체(모바일) ─────────────────────── */}
       <div className="flex flex-1 flex-col p-7 lg:p-[52px] lg:pr-10">
         <div className="flex items-center justify-between">

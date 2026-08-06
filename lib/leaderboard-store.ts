@@ -47,8 +47,12 @@ const reactVoterKey = (round: number, voterPub: string) => `lb:${round}:rv:${vot
 export type ReactionType = 'like' | 'wow'
 export const REACTION_TYPES: ReactionType[] = ['like', 'wow']
 
-/** 한 사람의 회차 갤러리에 보관할 그림 수 상한 */
-const MAX_GALLERY = 20
+/**
+ * 한 사람의 회차 갤러리에 보관할 그림 수 상한.
+ * 20 장은 열심히 그리는 사람에게 너무 빨리 찼다 — 21번째부터 앞이 잘려 나갔다.
+ * 썸네일 한 장이 120px PNG(수 KB)라 60 장이어도 한 사람당 수백 KB 수준이다.
+ */
+const MAX_GALLERY = 60
 
 /**
  * playerId 는 점수 제출·닉네임 변경에 쓰이는 비밀값이므로 절대 노출하지 않는다.

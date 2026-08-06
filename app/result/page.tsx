@@ -290,7 +290,9 @@ function ResultInner() {
           {/* ══ 이번 회차 내 그림들 ══════════════════════════ */}
           {played && state.history.length > 0 && (
             <div className="border-t border-line px-5 py-7 lg:px-8">
-              <SectionLabel className="mb-3">이번 회차 내 그림 · {state.history.length}번 시도</SectionLabel>
+              <SectionLabel className="mb-3">
+                이번 회차 내 그림 · {state.history.length}번 시도 · 유사도 높은 순
+              </SectionLabel>
               <AttemptGrid history={state.history} />
             </div>
           )}

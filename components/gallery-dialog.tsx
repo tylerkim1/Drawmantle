@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
+import { byScore } from '@/components/attempt-gallery'
 import { band } from '@/lib/band'
 
 type Gallery = { nick: string; drawings: { thumb: string; score: number }[] }
@@ -50,7 +51,11 @@ export function GalleryDialog({
   }, [onClose])
 
   const fromServer = data?.drawings ?? []
-  const drawings = fromServer.length > 0 ? fromServer : (fallback ?? [])
+  // 서버 갤러리는 최근 MAX_GALLERY 장까지만 남는다. 내 그림은 로컬에 전부
+  // 있으므로, 더 많이 들고 있는 쪽을 보여준다(그래야 21번째부터가 안 잘린다).
+  const local = fallback ?? []
+  const drawings = local.length > fromServer.length ? local : fromServer
+  const ordered = byScore(drawings, (d) => d.score)
   const loading = !data && !failed && drawings.length === 0
 
   return (
@@ -93,17 +98,17 @@ export function GalleryDialog({
         {drawings.length > 0 && (
           <>
             <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
-              {drawings.map((d, i) => (
-                <div key={i}>
+              {ordered.map(({ item: d, index }) => (
+                <div key={index}>
                   <div className="relative aspect-square border border-line bg-paper">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={d.thumb}
-                      alt={`${i + 1}번째 그림`}
+                      alt={`${index + 1}번째 그림`}
                       className="h-full w-full object-contain"
                     />
                     <span className="absolute left-0 top-0 bg-line px-[5px] py-px text-[10px] font-black text-card">
-                      {i + 1}
+                      {index + 1}
                     </span>
                   </div>
                   <div
@@ -116,7 +121,7 @@ export function GalleryDialog({
               ))}
             </div>
             <p className="mt-4 border-t border-line pt-3 text-[12px] text-muted">
-              제출한 순서대로예요. 마지막 그림이 리더보드에 올라가요.
+              유사도가 높은 순이에요. 번호는 몇 번째로 그렸는지 · 마지막 그림이 리더보드에 올라가요.
             </p>
           </>
         )}
