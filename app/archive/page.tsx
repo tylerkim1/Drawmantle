@@ -71,13 +71,13 @@ function ArchiveCard({
   const isToday = round === today
   const played = !!state && state.attempts > 0
   const solved = !!state?.solved
-  // 오늘 회차는 맞히기 전까지 정답을 숨긴다.
-  const revealed = !isToday || solved
+  // 직접 해본 회차만 정답을 보여준다. 안 해본 지난 회차는 지금이라도 풀 수 있으니 가린다.
+  const revealed = solved || (!isToday && played)
   const answer = answerForRound(round)
   const b = played ? band(state!.best) : null
 
   if (ready && !played) {
-    // 지난 회차는 다시 플레이할 수 없다 — 눌러도 오늘 게임으로 가버리므로 아예 잠근다.
+    // 지난 회차도 지금 도전할 수 있다(연습). 오늘 것은 평소대로.
     const body = (
       <>
         <div className="flex h-[56px] w-[56px] flex-none items-center justify-center border border-line bg-field text-muted">
@@ -86,25 +86,18 @@ function ArchiveCard({
         <div className="flex-1">
           <div className="font-exp text-[17px] font-black">#{round}</div>
           <div className="text-[13px] font-bold text-muted">
-            {isToday ? '오늘 · 미플레이' : `${formatShortDate(dateForRound(round))} · 놓친 회차`}
+            {isToday ? '오늘 · 미플레이' : `${formatShortDate(dateForRound(round))} · 미플레이`}
           </div>
         </div>
-        <span className={cx('text-[12px] font-extrabold', isToday ? 'text-accent' : 'text-muted')}>
-          {isToday ? '플레이 →' : '지나감'}
+        <span className="text-[12px] font-extrabold text-accent">
+          {isToday ? '플레이 →' : '지금 해보기 →'}
         </span>
       </>
     )
 
-    if (!isToday) {
-      return (
-        <div className="flex items-center gap-[14px] border border-dashed border-line px-4 py-[14px] opacity-50">
-          {body}
-        </div>
-      )
-    }
     return (
       <Link
-        href="/play"
+        href={isToday ? '/play' : `/play?round=${round}`}
         className="flex items-center gap-[14px] border border-dashed border-line px-4 py-[14px] text-ink no-underline opacity-60 hover:no-underline hover:opacity-100"
       >
         {body}
@@ -164,7 +157,7 @@ function ArchiveCard({
 
   return (
     <Link
-      href={revealed ? `/result?round=${round}` : '/play'}
+      href={revealed ? `/result?round=${round}` : isToday ? '/play' : `/play?round=${round}`}
       className="flex items-center gap-[14px] border border-line px-4 py-[14px] text-ink no-underline hover:no-underline"
     >
       {inner}

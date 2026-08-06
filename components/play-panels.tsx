@@ -103,6 +103,7 @@ export function FeedbackPanel({
   total,
   thumb,
   isRank = false,
+  practice = false,
   history = [],
   onShowAttempts,
   onRedraw,
@@ -116,6 +117,8 @@ export function FeedbackPanel({
   total: number
   thumb?: string
   isRank?: boolean
+  /** 지난 회차 연습 — 리더보드에 올라가지 않는다. */
+  practice?: boolean
   history?: Attempt[]
   onShowAttempts?: () => void
   onRedraw: () => void
@@ -168,7 +171,11 @@ export function FeedbackPanel({
           <AttemptOpener count={history.length} onOpen={onShowAttempts} className="mt-4" />
         )}
 
-        {isRank ? (
+        {practice ? (
+          <p className="pretty mt-4 border border-line bg-field px-4 py-[10px] text-[13px] font-bold leading-[1.5] text-muted">
+            지난 회차 연습이에요. 점수는 내 기록으로만 남고 리더보드에는 올라가지 않아요.
+          </p>
+        ) : isRank ? (
           <p className="pretty mt-4 border border-line bg-field px-4 py-[10px] text-[13px] font-bold leading-[1.5] text-muted">
             랭크 모드는 순위 표시 없이 진행돼요. 맞히면 오늘 성적이 레이팅에 반영됩니다.
           </p>
@@ -202,7 +209,12 @@ export function FeedbackPanel({
           왼쪽 캔버스를 이어 그리면 바로 다시 제출할 수 있어요
         </p>
         {!isRank && (
-          <BtnLink href="/result" variant="ghost" size="sm" className="mt-2 block w-full text-[14px]">
+          <BtnLink
+            href={practice ? `/result?round=${round}` : '/result'}
+            variant="ghost"
+            size="sm"
+            className="mt-2 block w-full text-[14px]"
+          >
             🏆 리더보드 보기
           </BtnLink>
         )}
@@ -442,6 +454,7 @@ export function DrawSidePanel({
   rank,
   total,
   isRank = false,
+  practice = false,
   history = [],
   onShowAttempts,
   onGuess,
@@ -452,6 +465,7 @@ export function DrawSidePanel({
   rank: number
   total: number
   isRank?: boolean
+  practice?: boolean
   history?: Attempt[]
   onShowAttempts?: () => void
   onGuess: () => void
@@ -460,7 +474,7 @@ export function DrawSidePanel({
   return (
     <div className="flex h-full flex-1 flex-col p-8">
       <SectionLabel>
-        #{round} · {isRank ? '랭크 · 오늘의 그림' : '오늘의 그림'}
+        #{round} · {isRank ? '랭크 · 오늘의 그림' : practice ? '지난 회차 연습' : '오늘의 그림'}
       </SectionLabel>
 
       <div className="mt-3 inline-flex items-center gap-2 self-start border border-line bg-field px-3 py-[7px] text-[13px] font-bold">
@@ -502,7 +516,7 @@ export function DrawSidePanel({
           <div className="text-[11px] font-bold text-muted">시도</div>
           <div className="text-[22px] font-extrabold">{attempts}회</div>
         </div>
-        {!isRank && (
+        {!isRank && !practice && (
           <div className="text-right">
             <div className="text-[11px] font-bold text-muted">순위</div>
             <div className="text-[22px] font-extrabold">
@@ -523,7 +537,7 @@ export function DrawSidePanel({
       )}
 
       <BtnLink
-        href={isRank ? '/rank' : '/result'}
+        href={isRank ? '/rank' : practice ? `/result?round=${round}` : '/result'}
         variant="ghost"
         size="sm"
         className="mt-3 block w-full text-[14px]"
@@ -570,10 +584,15 @@ export function EmptyCanvasDialog({ onClose }: { onClose: () => void }) {
 export function AlreadyPlayedScreen({
   best,
   rank,
+  round,
+  practice = false,
   className,
 }: {
   best: number
   rank: number
+  round?: number
+  /** 지난 회차 연습을 끝낸 경우 — 다음 회차 카운트다운은 의미가 없다. */
+  practice?: boolean
   className?: string
 }) {
   const [left, setLeft] = useState(() => msUntilNextRound())
@@ -593,9 +612,19 @@ export function AlreadyPlayedScreen({
         ✓
       </div>
       <div className="mt-6 font-exp text-[26px] font-black leading-[1.2]">
-        오늘은 이미
-        <br />
-        완성했어요
+        {practice ? (
+          <>
+            지난 회차
+            <br />
+            완성했어요
+          </>
+        ) : (
+          <>
+            오늘은 이미
+            <br />
+            완성했어요
+          </>
+        )}
       </div>
 
       <div className="mt-4 flex gap-[22px] border border-line px-[26px] py-[14px]">
@@ -605,18 +634,34 @@ export function AlreadyPlayedScreen({
             {best}
           </div>
         </div>
-        <div className="w-[2px] bg-line" />
-        <div>
-          <div className="text-[10px] font-bold text-muted">순위</div>
-          <div className="font-exp text-[30px] font-black">{rank}등</div>
-        </div>
+        {!practice && (
+          <>
+            <div className="w-[2px] bg-line" />
+            <div>
+              <div className="text-[10px] font-bold text-muted">순위</div>
+              <div className="font-exp text-[30px] font-black">{rank}등</div>
+            </div>
+          </>
+        )}
       </div>
 
-      <div className="mt-6 text-[13px] font-bold text-muted">다음 그림까지</div>
-      <div className="font-exp text-[38px] font-black tracking-[1px]">{formatCountdown(left)}</div>
+      {practice ? (
+        <p className="pretty mt-5 max-w-[280px] text-[13px] leading-[1.5] text-muted">
+          연습이라 리더보드에는 올라가지 않아요.
+        </p>
+      ) : (
+        <>
+          <div className="mt-6 text-[13px] font-bold text-muted">다음 그림까지</div>
+          <div className="font-exp text-[38px] font-black tracking-[1px]">{formatCountdown(left)}</div>
+        </>
+      )}
 
-      <BtnLink href="/result" size="md" className="mt-[22px] w-full max-w-[300px]">
-        오늘 결과 보기
+      <BtnLink
+        href={practice && round ? `/result?round=${round}` : '/result'}
+        size="md"
+        className="mt-[22px] w-full max-w-[300px]"
+      >
+        {practice ? '이 회차 결과 보기' : '오늘 결과 보기'}
       </BtnLink>
       <BtnLink href="/archive" variant="ghost" size="sm" className="mt-3 w-full max-w-[300px]">
         지난 회차 보기

@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   DrawCanvas,
@@ -32,25 +32,32 @@ import { applyAttempt, getNickname, getPlayerId, useRoundState, type Mode } from
 
 type Phase = 'draw' | 'submitting' | 'feedback' | 'guess'
 
-export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
+export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; round?: number }) {
   const router = useRouter()
   const { theme } = useTheme()
   const isRank = mode === 'rank'
-  const [round] = useState(() => todayRound())
+  const [today] = useState(() => todayRound())
+  // 지난 회차도 열 수 있다. 앞으로의 회차는 막는다.
+  const round = requested && requested >= 1 && requested < today ? requested : today
+  /**
+   * 지난 회차는 **연습**이다 — 이미 정답이 공개됐을 수 있어 리더보드에 올리면
+   * 공정하지 않다. 그래서 서버에 신원을 보내지 않고, 기록은 내 브라우저에만 남는다.
+   */
+  const practice = round !== today
   const { state, ready, update } = useRoundState(round, mode)
 
   // 순위는 제출 시점에 저장해 둔 값(다른 사람이 내면 금방 낡는다) 대신
   // 공용 리더보드에서 현재 값을 받아 보여준다. 랭크 모드엔 공개 리더보드가 없다.
   const [live, setLive] = useState<{ rank: number; total: number } | null>(null)
   useEffect(() => {
-    if (isRank || !ready || state.best <= 0) return
+    if (isRank || practice || !ready || state.best <= 0) return
     fetch(`/api/leaderboard?round=${round}&playerId=${encodeURIComponent(getPlayerId())}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.me) setLive({ rank: d.me.rank, total: d.total })
       })
       .catch(() => {})
-  }, [round, ready, state.best, isRank])
+  }, [round, ready, state.best, isRank, practice])
 
   const strokesRef = useRef<Stroke[]>([])
   const canvasRef = useRef<DrawCanvasHandle>(null)
@@ -103,8 +110,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
           attempt: state.attempts + 1,
           features,
           image,
-          playerId: getPlayerId(),
-          nick: getNickname(),
+          ...(practice ? {} : { playerId: getPlayerId(), nick: getNickname() }),
           thumb: storeThumb,
           mode,
         }),
@@ -124,7 +130,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
       setError('유사도를 가져오지 못했어요. 잠시 후 다시 제출해 주세요.')
       setPhase('draw')
     }
-  }, [round, state.attempts, state.history, update, mode])
+  }, [round, state.attempts, state.history, update, mode, practice])
 
   /* ── 단축키 — 그리는 중에만, 입력창에 타이핑할 땐 무시 ──── */
   useEffect(() => {
@@ -169,8 +175,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
         body: JSON.stringify({
           round,
           word,
-          playerId: getPlayerId(),
-          nick: getNickname(),
+          ...(practice ? {} : { playerId: getPlayerId(), nick: getNickname() }),
           mode,
         }),
       })
@@ -179,7 +184,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
 
       if (data.correct) {
         update((p) => ({ ...p, solved: true, guesses: (p.guesses ?? 0) + 1 }))
-        router.push(isRank ? '/rank' : '/result')
+        router.push(isRank ? '/rank' : `/result?round=${round}`)
         return
       }
       update((p) => ({ ...p, guesses: (p.guesses ?? 0) + 1 }))
@@ -190,7 +195,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
     } finally {
       setGuessBusy(false)
     }
-  }, [guess, guessBusy, guessesLeft, round, router, update, mode, isRank])
+  }, [guess, guessBusy, guessesLeft, round, router, update, mode, isRank, practice])
 
   /* ── 이미 오늘의 단어를 맞힌 경우 (8b) ──────────────────── */
   if (ready && state.solved) {
@@ -202,7 +207,12 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               그맨틀
             </Link>
           </header>
-          <AlreadyPlayedScreen best={state.best} rank={live?.rank ?? state.bestRank} />
+          <AlreadyPlayedScreen
+            best={state.best}
+            rank={live?.rank ?? state.bestRank}
+            round={round}
+            practice={practice}
+          />
         </div>
       </div>
     )
@@ -235,14 +245,15 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
             <header
               className={cx(
                 'flex flex-none items-center justify-between gap-2 border-b border-line px-5 py-3 text-white lg:mb-3 lg:border lg:border-line lg:px-4',
-                isRank ? 'bg-ink' : 'bg-cold',
+                isRank ? 'bg-ink' : practice ? 'bg-warm' : 'bg-cold',
               )}
             >
               <Link
                 href="/"
                 className="font-exp text-[18px] font-black text-white no-underline hover:text-white hover:no-underline"
               >
-                {isRank ? '🏅 랭크' : '✏️ 그리기'} <span className="opacity-75">#{round}</span>
+                {isRank ? '🏅 랭크' : practice ? '📅 지난 회차' : '✏️ 그리기'}{' '}
+                <span className="opacity-75">#{round}</span>
               </Link>
               <div className="flex items-center gap-3 text-[12px] font-bold">
                 <span>시도 {attemptNo}</span>
@@ -363,6 +374,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               rank={live?.rank ?? state.bestRank}
               total={live?.total ?? state.total}
               isRank={isRank}
+              practice={practice}
               history={state.history}
               onShowAttempts={() => setShowAttempts(true)}
               onGuess={() => {
@@ -384,6 +396,7 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
               total={result.total}
               thumb={thumb}
               isRank={isRank}
+              practice={practice}
               history={state.history}
               onShowAttempts={() => setShowAttempts(true)}
               onRedraw={() => setPhase('draw')}
@@ -424,10 +437,18 @@ export function PlayInner({ mode = 'normal' }: { mode?: Mode }) {
   )
 }
 
+function PlayWithRound() {
+  const params = useSearchParams()
+  const requested = Number(params.get('round'))
+  return <PlayInner mode="normal" round={Number.isFinite(requested) ? requested : undefined} />
+}
+
 export default function PlayPage() {
   return (
     <NicknameGate>
-      <PlayInner mode="normal" />
+      <Suspense fallback={<div className="min-h-[100dvh] bg-board" />}>
+        <PlayWithRound />
+      </Suspense>
     </NicknameGate>
   )
 }

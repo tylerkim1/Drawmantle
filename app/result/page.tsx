@@ -31,7 +31,8 @@ function ResultInner() {
 
   const { state, ready } = useRoundState(round)
   const isPast = round < today
-  const revealed = isPast || state.solved
+  // 안 해본 지난 회차는 지금이라도 플레이할 수 있으므로 정답을 미리 보여주지 않는다.
+  const revealed = state.solved || (isPast && state.attempts > 0)
 
   const nick = useNickname()
 
