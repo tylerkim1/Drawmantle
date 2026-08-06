@@ -50,14 +50,21 @@ VISION_WIDTH = 768
 PROMPT_DEPTH = 9
 MAX_IMAGE_BYTES = 1_000_000
 
-# 임베딩 유사도 → 1~100점 매핑 구간. 코사인 유사도는 좁은 대역에 몰려 있어서
-# 이 두 값으로 화면 점수의 체감 난이도가 정해진다.
+# 기준선 추정용 단어. 정답 풀과 무관한 고정 집합이라 회차마다 기준이 흔들리지 않고,
+# 후보끼리 순위를 겨루는 것도 아니다 — 이 그림이 "무엇과도 비슷한 그림"인지만 잰다.
+REFERENCE_WORDS = (
+    "piano", "elephant", "bridge", "shoe", "cloud", "fish",
+    "book", "flower", "car", "tree", "mountain", "chair",
+    "bottle", "guitar", "house", "clock",
+)
+
+# z(기준 단어 대비 표준편차) → 1~100점 매핑 구간.
 #
-# 실측(2026-08-04, 동그라미 그림 기준): 전혀 다른 단어 0.237~0.248,
-# 엉성하지만 맞는 단어 0.275, 또렷하게 맞는 단어 0.308.
-# 그래서 0.23~0.32 로 잡으면 무관 10점 안팎 · 엉성한 정답 50점 · 또렷한 정답 87점이 된다.
-SIM_FLOOR = float(os.environ.get("DRAWMANTLE_SIM_FLOOR", 0.23))
-SIM_CEIL = float(os.environ.get("DRAWMANTLE_SIM_CEIL", 0.32))
+# 실측(2026-08-06, 정답 hammer): 정교하지만 틀린 잔 그림 z=1.26,
+# 또렷한 망치 그림 z=3.97. 원시 코사인으로는 잔(0.2797)이 망치(0.2587)를
+# 이겼지만, 잔은 기준선 자체가 높은 "허브"라 정규화하면 순서가 뒤집힌다.
+Z_FLOOR = float(os.environ.get("DRAWMANTLE_Z_FLOOR", -0.5))
+Z_CEIL = float(os.environ.get("DRAWMANTLE_Z_CEIL", 5.0))
 
 CLIP_MEAN = np.asarray((0.48145466, 0.4578275, 0.40821073), dtype=np.float32)
 CLIP_STD = np.asarray((0.26862954, 0.26130258, 0.27577711), dtype=np.float32)
@@ -479,22 +486,39 @@ class Inference:
         # local dev, CUDA when moved onto a ZeroGPU slice for a request).
         device = next(self.model.parameters()).device
         image = preprocess(decode_image(image_data)).to(device)
-        tokens = self.tokens_for([target]).to(device)
-        _, similarities, abstraction = self.model(image, tokens)
-        similarity = float(similarities[0])
 
-        # The score is the sketch/word embedding similarity alone — no ranking
-        # against other words. Cosine similarity lands in a narrow band, so map
-        # SIM_FLOOR..SIM_CEIL onto 1..99. Tune those two constants against the
-        # similarity values logged below if scores skew high or low.
-        span = max(1e-6, SIM_CEIL - SIM_FLOOR)
-        ratio = (similarity - SIM_FLOOR) / span
-        score = max(1, min(99, round(100 * ratio)))
-        log(f"similarity={similarity:.4f} score={score} target={target!r}")
+        # 정답 라벨과 기준 단어들을 한 번에 인코딩한다. ZeroGPU 는 예약한 시간을
+        # 통째로 청구하므로, 그 안에서 프롬프트를 더 쓰는 건 할당량이 늘지 않는다.
+        refs = [w for w in REFERENCE_WORDS if w != target]
+        labels = [target, *refs]
+        tokens = self.tokens_for(labels).to(device)
+        _, similarities, abstraction = self.model(image, tokens)
+
+        similarity = float(similarities[0])
+        ref_values = sorted(float(v) for v in similarities[1:])
+        # 정답과 뜻이 겹치는 기준 단어(예: 정답이 운동화일 때 shoe)가 기준선을
+        # 부풀리지 않도록 가장 높은 하나는 버린다.
+        trimmed = ref_values[:-1] if len(ref_values) > 2 else ref_values
+        mean = sum(trimmed) / len(trimmed)
+        var = sum((v - mean) ** 2 for v in trimmed) / len(trimmed)
+        std = math.sqrt(var)
+
+        # 이 그림이 "무엇과도 비슷한 그림"인지를 상쇄하고, 기준 단어 대비 몇
+        # 표준편차 위인지로 점수를 낸다. 코사인 절대값은 그림을 얼마나 공들여
+        # 그렸는지에 크게 휘둘려서 그대로 쓰면 정교한 오답이 단순한 정답을 이긴다.
+        z = (similarity - mean) / (std + 1e-6)
+        span = max(1e-6, Z_CEIL - Z_FLOOR)
+        score = max(1, min(99, round(100 * (z - Z_FLOOR) / span)))
+        log(
+            f"cos={similarity:.4f} ref_mean={mean:.4f} ref_std={std:.4f} "
+            f"z={z:.2f} score={score} target={target!r}"
+        )
 
         return {
             "score": score,
             "similarity": similarity,
+            "baseline": mean,
+            "z": z,
             "abstraction": [float(value) for value in abstraction],
         }
 
