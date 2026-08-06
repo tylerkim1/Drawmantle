@@ -75,6 +75,12 @@ export async function POST(req: Request): Promise<NextResponse<ScoreResponse | {
       return NextResponse.json({ error: 'gpu busy' }, { status: 429 })
     }
     console.error('vision scoring failed', error)
-    return NextResponse.json({ error: 'vision model unavailable' }, { status: 503 })
+    // 실패 원인을 짧게 실어 보낸다 — 배포된 뒤에는 서버 로그를 볼 수 없어서
+    // 이게 없으면 "왜 안 되는지"를 추측만 하게 된다. 비밀 값은 담지 않는다.
+    const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    return NextResponse.json(
+      { error: 'vision model unavailable', reason: reason.slice(0, 300) },
+      { status: 503 },
+    )
   }
 }
