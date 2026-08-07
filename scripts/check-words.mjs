@@ -45,8 +45,8 @@ const OCCUPATIONS = new Set(
 const TOO_BROAD = new Set(['것', '사물', '기타', '일반'])
 
 /**
- * 들어가서 지낼 수 없는 구조물은 '건물'이 아니라 '건축물'이다 —
- * 울타리를 '건물'이라고 하면 힌트가 오히려 방해가 된다.
+ * 사람이 지은 것은 집이든 울타리든 모두 '건축물' 하나로 묶는다 —
+ * '건물'과 '건축물'로 쪼개면 힌트가 정답을 지나치게 좁힌다.
  */
 const STRUCTURES = new Set(
   `fence bridge gate wall well tower dam tunnel pyramid fountain arch crosswalk
@@ -54,6 +54,19 @@ const STRUCTURES = new Set(
     .trim()
     .split(/\s+/),
 )
+
+/**
+ * 참인 상위 개념이 있어 합쳐 버린 카테고리 → 그 상위 개념.
+ * 카테고리를 잘게 쪼갤수록 힌트가 정답을 좁혀 게임이 쉬워진다. 부모로 불러도
+ * 어색하지 않으면(비누→생활용품) 합치고, 어색하면(약→생활용품) 남겨 둔다.
+ */
+const MERGED_AWAY = new Map([
+  ['주방용품', '생활용품'],
+  ['위생용품', '생활용품'],
+  ['청소용품', '생활용품'],
+  ['건물', '건축물'],
+  ['식물', '자연'],
+])
 
 const failures = []
 const warnings = []
@@ -92,7 +105,11 @@ for (const pool of pools) {
       fail(`${name} #${round}: 직업인데 카테고리가 '${r.category}'`)
     }
     if (STRUCTURES.has(r.visionLabel.toLowerCase()) && r.category !== '건축물') {
-      fail(`${name} #${round}: 구조물인데 카테고리가 '${r.category}'`)
+      fail(`${name} #${round}: 건축물인데 카테고리가 '${r.category}'`)
+    }
+    // 되살아나면 안 되는 세부 카테고리 — 참인 상위 개념이 있으므로 합쳐 두었다.
+    if (MERGED_AWAY.has(r.category)) {
+      fail(`${name} #${round}: '${r.category}' 는 '${MERGED_AWAY.get(r.category)}' 로 합쳤다`)
     }
     if (TOO_BROAD.has(r.category)) fail(`${name} #${round}: 카테고리 '${r.category}' 는 너무 넓다`)
     if (tokens.some((t) => !/^[a-z-]+$/.test(t))) {
