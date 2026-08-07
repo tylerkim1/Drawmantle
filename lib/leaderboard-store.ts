@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 
 import { Redis } from '@upstash/redis'
 
-import { PLACEMENT_ROUNDS, RANK_EPOCH, dailyPerformance, ratingFrom } from '@/lib/rank'
+import { PLACEMENT_ROUNDS, RANK_EPOCH, RANK_HINT_UNLOCK, dailyPerformance, ratingFrom } from '@/lib/rank'
 
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
@@ -204,7 +204,9 @@ export async function updateRank(
 ): Promise<{ rating: number; rounds: number } | null> {
   if (!redis) return null
 
-  const performance = dailyPerformance(input)
+  // 글자 수 힌트를 연 날은 성적이 깎인다 — 힌트 사용은 서버에 기록돼 있다.
+  const hintUsed = !!(await redis.hget(rmHintKey(round), playerId))
+  const performance = dailyPerformance({ ...input, hintUsed })
   const saved = await redis.hget(rankPerfKey(playerId), String(round))
   if (saved != null && Number(saved) === performance) return null
 
@@ -235,6 +237,7 @@ export async function updateRank(
 const rmBestKey = (round: number) => `rm${RANK_EPOCH}:${round}:best`
 const rmAttKey = (round: number) => `rm${RANK_EPOCH}:${round}:att`
 const rmSolvedKey = (round: number) => `rm${RANK_EPOCH}:${round}:solved`
+const rmHintKey = (round: number) => `rm${RANK_EPOCH}:${round}:hint`
 
 /** 랭크 모드 제출 1회 — 최고 점수와 시도 횟수를 기록하고 현재 최고를 돌려준다. */
 export async function submitRankAttempt(
@@ -251,6 +254,21 @@ export async function submitRankAttempt(
     redis.hset(rmAttKey(round), { [playerId]: attempt }),
   ])
   return { best, attempts: attempt }
+}
+
+/**
+ * 랭크 글자 수 힌트 열람 — RANK_HINT_UNLOCK 회를 그린 뒤에만 허용하고,
+ * 열었다는 사실을 기록한다(성적 벌점의 근거). 한 번 열면 되돌리지 않는다.
+ */
+export async function openRankHint(
+  round: number,
+  playerId: string,
+): Promise<{ ok: boolean; attempts: number }> {
+  if (!redis) return { ok: true, attempts: 0 }
+  const attempts = Number(await redis.hget(rmAttKey(round), playerId)) || 0
+  if (attempts < RANK_HINT_UNLOCK) return { ok: false, attempts }
+  await redis.hset(rmHintKey(round), { [playerId]: 1 })
+  return { ok: true, attempts }
 }
 
 /** 랭크 모드 정답 처리 — 맞힘을 기록하고 그 회차 성적을 돌려준다. */

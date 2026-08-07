@@ -7,7 +7,9 @@ import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
-import { rankCategoryForRound } from '@/lib/rank-words'
+import { sketchHintForRound } from '@/lib/hint-sketches'
+import { RANK_HINT_UNLOCK } from '@/lib/rank'
+import { rankCategoryForRound, rankLetterCountForRound } from '@/lib/rank-words'
 import { GUESS_LIMIT, formatCountdown, hintsForRound, msUntilNextRound } from '@/lib/rounds'
 import type { Attempt } from '@/lib/store'
 
@@ -173,7 +175,9 @@ export function FeedbackPanel({
 
         {practice ? (
           <p className="pretty mt-4 border border-line bg-field px-4 py-[10px] text-[13px] font-bold leading-[1.5] text-muted">
-            지난 회차 연습이에요. 점수는 내 기록으로만 남고 리더보드에는 올라가지 않아요.
+            {isRank
+              ? '지난 랭크 연습이에요. 레이팅에는 아무 영향이 없어요.'
+              : '지난 회차 연습이에요. 점수는 내 기록으로만 남고 리더보드에는 올라가지 않아요.'}
           </p>
         ) : isRank ? (
           <p className="pretty mt-4 border border-line bg-field px-4 py-[10px] text-[13px] font-bold leading-[1.5] text-muted">
@@ -224,8 +228,10 @@ export function FeedbackPanel({
 }
 
 /* ── 단어 힌트 ────────────────────────────────────────────────
-   카테고리는 항상 공개. 글자 수·초성은 처음부터 열 수 있지만 전적으로 본인
-   선택 — 버튼을 누르기 전엔 절대 보이지 않는다. (저장 인덱스: 1 글자 수 · 2 초성)
+   카테고리는 항상 공개. 나머지는 열기 전엔 절대 보이지 않는다.
+   저장 인덱스: 1 글자 수 · 2 초성 · 3 AI 그림.
+   랭크는 카테고리만 — 단, RANK_HINT_UNLOCK회를 그리면 글자 수를 열 수 있고
+   열면 그날 성적이 깎인다(호출부에서 확인·기록).
    ──────────────────────────────────────────────────────────── */
 
 export function HintList({
@@ -233,32 +239,82 @@ export function HintList({
   opened,
   onOpen,
   categoryOnly = false,
+  attempts = 0,
+  onOpenRankHint,
 }: {
   round: number
   opened: number[]
   onOpen: (index: number) => void
   /** 랭크 모드 — 카테고리만 주고 나머지 힌트는 없다. */
   categoryOnly?: boolean
+  attempts?: number
+  onOpenRankHint?: () => void
 }) {
   const hints = hintsForRound(round)
   const category = categoryOnly ? rankCategoryForRound(round) : hints.category
+  const sketch = categoryOnly ? null : sketchHintForRound(round)
   const optional = categoryOnly
     ? []
     : [
-        { index: 1, name: '글자 수', value: `${hints.length}글자` },
-        { index: 2, name: '초성', value: hints.chosung },
+        { index: 1, name: '글자 수', value: <>{hints.length}글자</> },
+        ...(sketch
+          ? [
+              {
+                index: 3,
+                name: 'AI 그림',
+                value: (
+                  <span className="flex flex-col items-end gap-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={sketch.src}
+                      alt="AI가 그린 그림"
+                      className="h-[96px] w-[96px] border border-line bg-white object-contain"
+                    />
+                    <span className="text-[11px] text-muted">
+                      AI 판정 유사도 <b className="text-ink">{sketch.score}</b>
+                    </span>
+                  </span>
+                ),
+              },
+            ]
+          : []),
+        { index: 2, name: '초성', value: <>{hints.chosung}</> },
       ]
 
   return (
     <div className="mt-6 border-t border-line pt-4">
       <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
-        {categoryOnly ? '힌트 — 카테고리만' : '힌트 — 원할 때만 열어보세요'}
+        {categoryOnly ? '힌트 — 카테고리 (글자 수는 20회 뒤)' : '힌트 — 원할 때만 열어보세요'}
       </div>
       <div className="mt-2 flex flex-col gap-[6px]">
         <div className="flex items-center justify-between border border-line bg-field px-3 py-[9px] text-[13px] font-bold">
           <span className="text-muted">카테고리</span>
           <span className="text-[15px] font-extrabold">{category}</span>
         </div>
+
+        {categoryOnly &&
+          (opened.includes(1) ? (
+            <div className="flex items-center justify-between border border-accent bg-hl px-3 py-[9px] text-[13px] font-bold">
+              <span className="text-muted">글자 수</span>
+              <span className="text-[15px] font-extrabold">{rankLetterCountForRound(round)}글자</span>
+            </div>
+          ) : onOpenRankHint ? (
+            <button
+              type="button"
+              onClick={onOpenRankHint}
+              className="flex cursor-pointer items-center justify-between border border-line bg-card px-3 py-[9px] text-[13px] font-bold text-ink active:translate-y-px"
+            >
+              <span>🔓 글자 수</span>
+              <span className="text-[11px] text-accent">열면 오늘 성적 -40%</span>
+            </button>
+          ) : (
+            <div className="flex items-center justify-between border border-dashed border-line px-3 py-[9px] text-[12px] font-bold text-muted">
+              <span>🔒 글자 수</span>
+              <span>
+                {RANK_HINT_UNLOCK}회 그리면 열려요 ({Math.min(attempts, RANK_HINT_UNLOCK)}/{RANK_HINT_UNLOCK})
+              </span>
+            </div>
+          ))}
 
         {optional.map((hint) =>
           opened.includes(hint.index) ? (
@@ -301,6 +357,8 @@ export function GuessPanel({
   onOpenHint,
   guessesLeft,
   isRank = false,
+  attempts = 0,
+  onOpenRankHint,
 }: {
   round: number
   best: number
@@ -314,6 +372,9 @@ export function GuessPanel({
   onOpenHint: (index: number) => void
   guessesLeft: number
   isRank?: boolean
+  attempts?: number
+  /** 랭크 글자 수 힌트 — RANK_HINT_UNLOCK회를 넘겼을 때만 내려온다. */
+  onOpenRankHint?: () => void
 }) {
   const exhausted = guessesLeft <= 0
   const b = band(best)
@@ -434,6 +495,8 @@ export function GuessPanel({
 
         <HintList
           round={round}
+          attempts={attempts}
+          onOpenRankHint={onOpenRankHint}
           opened={hintsOpened}
           onOpen={onOpenHint}
           categoryOnly={isRank}
@@ -484,7 +547,11 @@ export function DrawSidePanel({
         </span>
       </div>
       {isRank && (
-        <div className="mt-2 text-[12px] font-bold text-muted">글자 수·초성 힌트는 없어요</div>
+        <div className="mt-2 text-[12px] font-bold text-muted">
+          {attempts >= RANK_HINT_UNLOCK
+            ? '단어 맞히기에서 글자 수 힌트를 열 수 있어요 (성적 -40%)'
+            : `힌트는 ${RANK_HINT_UNLOCK}회 그리면 글자 수 하나만 열려요`}
+        </div>
       )}
 
       {onShowAttempts && (
@@ -651,7 +718,7 @@ export function AlreadyPlayedScreen({
 
       {practice ? (
         <p className="pretty mt-5 max-w-[280px] text-[13px] leading-[1.5] text-muted">
-          연습이라 리더보드에는 올라가지 않아요.
+          연습이라 리더보드·레이팅에는 아무 영향이 없어요.
         </p>
       ) : (
         <>

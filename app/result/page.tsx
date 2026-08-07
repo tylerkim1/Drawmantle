@@ -10,6 +10,7 @@ import { GridTile, ListRow, PodiumRow } from '@/components/leaderboard'
 import { ShareCard } from '@/components/share-card'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { topPercent } from '@/lib/band'
+import { sketchHintForRound } from '@/lib/hint-sketches'
 import type { Entry } from '@/lib/leaderboard'
 import type { Leaderboard } from '@/lib/leaderboard-store'
 import { answerForRound, formatShortDate, dateForRound, todayRound } from '@/lib/rounds'
@@ -315,6 +316,25 @@ function ResultInner() {
                 이번 회차 내 그림 · {state.history.length}번 시도 · 유사도 높은 순
               </SectionLabel>
               <AttemptGrid history={state.history} />
+            </div>
+          )}
+
+          {/* ══ AI 그림 — 힌트 품질을 정답 공개 후 확인하는 자리 ══ */}
+          {revealed && sketchHintForRound(round) && (
+            <div className="border-t border-line px-5 py-7 lg:px-8">
+              <SectionLabel className="mb-3">AI가 그린 이 회차 정답</SectionLabel>
+              <div className="flex items-center gap-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={sketchHintForRound(round)!.src}
+                  alt="AI가 그린 정답 그림"
+                  className="h-[120px] w-[120px] border border-line bg-white object-contain"
+                />
+                <p className="pretty max-w-[260px] text-[13px] leading-[1.5] text-muted">
+                  힌트로 쓰이는 그림이에요. SketchCLIP은 이 그림의 유사도를{' '}
+                  <b className="text-ink">{sketchHintForRound(round)!.score}</b>로 봤어요.
+                </p>
+              </div>
             </div>
           )}
 

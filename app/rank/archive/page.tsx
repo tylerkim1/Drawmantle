@@ -14,9 +14,8 @@ import { readAllRounds, revealRound, type RoundState } from '@/lib/store'
 const WINDOW = 21 // 최근 21회차
 
 /**
- * 지난 랭크 회차 — 정답을 **열어볼 수 있다**. 랭크는 지난 회차를 다시 도전할 수
- * 없으므로(레이팅이 걸려 있다) 언제든 열 수 있게 두되, 저절로 보여주지는 않는다.
- * 정답을 볼지 말지는 항상 본인이 고른다. 오늘 회차는 진행 중이라 열 수 없다.
+ * 지난 랭크 회차 — 연습으로 다시 그릴 수 있고(레이팅 무영향), 정답은 내가
+ * '정답 보기'를 눌러야만 열린다. 오늘 회차는 진행 중이라 열 수 없다.
  */
 export default function RankArchivePage() {
   const [today] = useState(() => todayRound())
@@ -137,7 +136,7 @@ function RankArchiveCard({
     </>
   )
 
-  // 오늘 회차만 도전할 수 있다. 지난 회차는 레이팅이 이미 확정돼 다시 못 연다.
+  // 오늘 회차만 실전이다. 지난 회차는 연습으로만 열린다(레이팅 무영향).
   if (isToday) {
     return (
       <Link
@@ -154,7 +153,13 @@ function RankArchiveCard({
     <div className="border border-line">
       <div className="flex items-center gap-[14px] px-4 py-[14px]">{body}</div>
       {!revealed && (
-        <div className="flex border-t border-line px-4 py-2">
+        <div className="flex gap-2 border-t border-line px-4 py-2">
+          <Link
+            href={`/rank/play?round=${round}`}
+            className="text-[12px] font-extrabold text-accent"
+          >
+            연습으로 그려보기 →
+          </Link>
           <button
             type="button"
             onClick={() => {

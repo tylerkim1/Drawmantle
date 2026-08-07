@@ -20,7 +20,7 @@
 
 export const RANK_ANSWERS = [
   { word: '약', visionLabel: 'pill', category: '생활용품' },
-  { word: '울타리', visionLabel: 'fence', category: '건물' },
+  { word: '울타리', visionLabel: 'fence', category: '건축물' },
   { word: '우비', visionLabel: 'raincoat', category: '옷' },
   { word: '빨래통', visionLabel: 'laundry basket', category: '생활용품' },
   { word: '송아지', visionLabel: 'calf', category: '동물' },
@@ -71,12 +71,12 @@ export const RANK_ANSWERS = [
   { word: '팬케이크', visionLabel: 'pancakes', category: '음식' },
   { word: '조끼', visionLabel: 'vest', category: '옷' },
   { word: '마차', visionLabel: 'horse carriage', category: '탈것' },
-  { word: '유니콘', visionLabel: 'unicorn', category: '사람' },
+  { word: '유니콘', visionLabel: 'unicorn', category: '캐릭터' },
   { word: '코', visionLabel: 'nose', category: '신체' },
   { word: '탱크', visionLabel: 'tank', category: '탈것' },
   { word: '튜브', visionLabel: 'swim ring', category: '스포츠' },
   { word: '비빔밥', visionLabel: 'bibimbap bowl', category: '음식' },
-  { word: '횡단보도', visionLabel: 'crosswalk', category: '건물' },
+  { word: '횡단보도', visionLabel: 'crosswalk', category: '건축물' },
   { word: '치즈', visionLabel: 'cheese', category: '음식' },
   { word: '지문', visionLabel: 'fingerprint', category: '신체' },
   { word: '면도기', visionLabel: 'razor', category: '생활용품' },
@@ -330,7 +330,7 @@ export const RANK_ANSWERS = [
   { word: '옷걸이', visionLabel: 'clothes hanger', category: '생활용품' },
   { word: '발레리나', visionLabel: 'ballerina', category: '사람' },
   { word: '멜로디언', visionLabel: 'melodica', category: '악기' },
-  { word: '기사', visionLabel: 'knight', category: '직업' },
+  { word: '기사', visionLabel: 'knight', category: '캐릭터' },
   { word: '벤치', visionLabel: 'bench', category: '건물' },
   { word: '쟁반', visionLabel: 'serving tray', category: '주방용품' },
   { word: '손목시계', visionLabel: 'wristwatch', category: '전자기기' },
@@ -402,6 +402,11 @@ export function rankVisionLabelForRound(round: number): string {
 }
 
 /** 랭크 모드에서 주는 유일한 힌트 — 카테고리. 글자 수·초성은 주지 않는다. */
+/** 랭크 글자 수 힌트 — 20회를 그린 뒤에만 열 수 있다. */
+export function rankLetterCountForRound(round: number): number {
+  return [...rankAnswerForRound(round)].length
+}
+
 export function rankCategoryForRound(round: number): string {
   return RANK_ANSWERS[rankIndex(round)].category
 }

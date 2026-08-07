@@ -18,6 +18,8 @@ export function dailyPerformance(input: {
   solved: boolean
   best: number
   attempts: number
+  /** 글자 수 힌트를 열었는지 — 열고 맞히면 성적이 크게 깎인다. */
+  hintUsed?: boolean
 }): number {
   const best = Math.max(0, Math.min(100, Math.round(input.best)))
   if (input.attempts <= 0) return 0
@@ -28,8 +30,16 @@ export function dailyPerformance(input: {
   // 맞혔다면 60점부터 시작해, 유사도와 적은 시도로 나머지를 채운다.
   const quality = best / 100
   const efficiency = Math.max(0, Math.min(1, 1 - (input.attempts - 1) / EFFICIENT_ATTEMPTS))
-  return Math.round(60 + 25 * quality + 15 * efficiency)
+  const raw = 60 + 25 * quality + 15 * efficiency
+  // 힌트 벌점은 맞힌 날에만 의미가 있다. 크게 깎아도 못 맞힌 날(최대 40)보다는
+  // 위에 있도록 0.6 배 — 힌트를 열지언정 맞히는 쪽이 항상 이득이다.
+  return Math.round(input.hintUsed ? raw * RANK_HINT_PENALTY : raw)
 }
+
+/** 랭크 글자 수 힌트 — 이만큼 그려야 열 수 있다. */
+export const RANK_HINT_UNLOCK = 20
+/** 힌트를 열고 맞히면 그날 성적에 곱하는 배율. */
+export const RANK_HINT_PENALTY = 0.6
 
 /** 이 횟수 안에 맞히면 효율 점수가 남는다. 그 이상은 효율 0. */
 export const EFFICIENT_ATTEMPTS = 30

@@ -28,7 +28,7 @@ const OCCUPATIONS = new Set(
   `fisherman fisher farmer chef cook doctor nurse policeman police firefighter fireman teacher
    soldier pilot sailor singer dancer painter artist photographer barber hairdresser baker butcher
    carpenter blacksmith clown magician astronaut diver hunter judge lawyer waiter waitress driver
-   postman mailman scientist engineer nun monk priest knight athlete boxer referee goalkeeper
+   postman mailman scientist engineer nun monk priest athlete boxer referee goalkeeper
    detective spy guard miner shepherd mechanic plumber dentist veterinarian librarian cashier clerk
    reporter journalist announcer model actor actress comedian conductor musician violinist pianist
    drummer guitarist sculptor architect tailor shoemaker potter weaver florist gardener beekeeper
@@ -43,6 +43,17 @@ const OCCUPATIONS = new Set(
 
 /** 넓은 말이라 힌트로 쓸 수 없는 카테고리 — 더 좁은 이름으로 갈라야 한다. */
 const TOO_BROAD = new Set(['것', '사물', '기타', '일반'])
+
+/**
+ * 들어가서 지낼 수 없는 구조물은 '건물'이 아니라 '건축물'이다 —
+ * 울타리를 '건물'이라고 하면 힌트가 오히려 방해가 된다.
+ */
+const STRUCTURES = new Set(
+  `fence bridge gate wall well tower dam tunnel pyramid fountain arch crosswalk
+   drawbridge obelisk monument watchtower`
+    .trim()
+    .split(/\s+/),
+)
 
 const failures = []
 const warnings = []
@@ -79,6 +90,9 @@ for (const pool of pools) {
     // 합성어(‘소방차’ 처럼 직업어를 품은 사물)는 제외하고, 라벨 자체가 직업일 때만 본다.
     if (OCCUPATIONS.has(r.visionLabel.toLowerCase()) && r.category !== '직업') {
       fail(`${name} #${round}: 직업인데 카테고리가 '${r.category}'`)
+    }
+    if (STRUCTURES.has(r.visionLabel.toLowerCase()) && r.category !== '건축물') {
+      fail(`${name} #${round}: 구조물인데 카테고리가 '${r.category}'`)
     }
     if (TOO_BROAD.has(r.category)) fail(`${name} #${round}: 카테고리 '${r.category}' 는 너무 넓다`)
     if (tokens.some((t) => !/^[a-z-]+$/.test(t))) {

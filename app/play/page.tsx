@@ -26,6 +26,7 @@ import { useTheme } from '@/components/theme-provider'
 import { Btn, HomeLink } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
+import { RANK_HINT_UNLOCK } from '@/lib/rank'
 import { rankCategoryForRound } from '@/lib/rank-words'
 import { GUESS_LIMIT, hintsForRound, todayRound } from '@/lib/rounds'
 import { applyAttempt, getNickname, getPlayerId, useRoundState, type Mode } from '@/lib/store'
@@ -165,6 +166,25 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
     [update],
   )
 
+  /* ── 랭크 글자 수 힌트 — RANK_HINT_UNLOCK회 뒤에만 ──────── */
+  const openRankHint = useCallback(() => {
+    const warning = practice
+      ? `글자 수 힌트를 열까요?`
+      : `글자 수 힌트를 열까요?
+힌트를 열고 맞히면 오늘 성적이 크게 깎여요.`
+    if (!window.confirm(warning)) return
+    if (!practice) {
+      // 열람 사실을 서버에 남긴다 — 이게 벌점의 근거다. 실패해도 UI는 연다
+      // (성적에 이득이 아니라 손해라 악용 여지가 없다).
+      fetch('/api/rank-hint', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ round, playerId: getPlayerId() }),
+      }).catch(() => {})
+    }
+    update((p) => ({ ...p, hintsOpened: [...new Set([...(p.hintsOpened ?? []), 1])] }))
+  }, [practice, round, update])
+
   /* ── 단어 맞히기 — 하루 GUESS_LIMIT회 제한 ──────────────── */
   const guessesLeft = Math.max(0, GUESS_LIMIT - (state.guesses ?? 0))
 
@@ -190,7 +210,7 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
 
       if (data.correct) {
         update((p) => ({ ...p, solved: true, guesses: (p.guesses ?? 0) + 1 }))
-        router.push(isRank ? '/rank' : `/result?round=${round}`)
+        router.push(isRank ? (practice ? '/rank/archive' : '/rank') : `/result?round=${round}`)
         return
       }
       update((p) => ({ ...p, guesses: (p.guesses ?? 0) + 1 }))
@@ -252,14 +272,14 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
             <header
               className={cx(
                 'flex flex-none items-center justify-between gap-2 border-b border-line px-5 py-3 text-white lg:mb-3 lg:border lg:border-line lg:px-4',
-                isRank ? 'bg-ink' : practice ? 'bg-warm' : 'bg-cold',
+                practice ? 'bg-warm' : isRank ? 'bg-ink' : 'bg-cold',
               )}
             >
               <Link
                 href="/"
                 className="font-exp text-[18px] font-black text-white no-underline hover:text-white hover:no-underline"
               >
-                {isRank ? '🏅 랭크' : practice ? '📅 지난 회차' : '✏️ 그리기'}{' '}
+                {practice ? (isRank ? '📅 랭크 연습' : '📅 지난 회차') : isRank ? '🏅 랭크' : '✏️ 그리기'}{' '}
                 <span className="opacity-75">#{round}</span>
               </Link>
               <div className="flex items-center gap-3 text-[12px] font-bold">
@@ -433,6 +453,8 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
               onOpenHint={openHint}
               guessesLeft={guessesLeft}
               isRank={isRank}
+              attempts={attemptNo}
+              onOpenRankHint={state.attempts >= RANK_HINT_UNLOCK ? openRankHint : undefined}
             />
           )}
         </aside>
