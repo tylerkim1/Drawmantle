@@ -14,7 +14,7 @@ export type ShareData = {
   thumb?: string
   /** 정답 단어 (맞힌 뒤라 카드에 실어도 된다) */
   answer?: string
-  /** 연습으로 푼 지난 회차 — 순위가 없으므로 등수 대신 그렇게 밝힌다. */
+  /** 순위에 들어가지 않는 기록(연습 · 당일 미완성) — 등수 대신 그렇게 밝힌다. */
   practice?: boolean
 }
 
@@ -141,7 +141,7 @@ async function renderShareImage(data: ShareData): Promise<string> {
   ctx.font = '700 14px Archivo, system-ui, sans-serif'
   ctx.fillText(
     data.practice
-      ? '지난 회차 연습 · 순위 미포함'
+      ? '지난 회차 기록 · 순위 미포함'
       : `${data.total}명 중 ${data.rank}등 · 상위 ${topPercent(data.rank, data.total)}%`,
     center,
     infoY + 60,
@@ -195,7 +195,7 @@ export function ShareCard({ data }: { data: ShareData }) {
               files: [file],
               title: `그맨틀 #${data.round}`,
               text: data.practice
-                ? `그맨틀 #${data.round} 연습 · 내 그림 ${data.score}점`
+                ? `그맨틀 #${data.round} · 내 그림 ${data.score}점`
                 : `그맨틀 #${data.round} · 내 그림 ${data.score}점 · ${data.total}명 중 ${data.rank}등`,
             })
             return
@@ -267,7 +267,7 @@ export function ShareCard({ data }: { data: ShareData }) {
 
         <div className="mt-4 border-t border-line pt-3 text-[14px] font-bold">
           {data.practice
-            ? '지난 회차 연습 · 순위 미포함'
+            ? '지난 회차 기록 · 순위 미포함'
             : `${data.total}명 중 ${data.rank}등 · 상위 ${topPercent(data.rank, data.total)}%`}
         </div>
         <div className="mt-[14px] text-[11px] font-bold tracking-[2px] text-muted">DRAWMANTLE.GAME</div>

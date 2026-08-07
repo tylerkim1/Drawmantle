@@ -75,7 +75,14 @@ export type LbEntry = {
   like?: number
   wow?: number
 }
-export type LbMe = { rank: number; score: number; nick: string; attempt?: number }
+export type LbMe = {
+  rank: number
+  score: number
+  nick: string
+  attempt?: number
+  /** 그 회차 **당일에** 정답을 맞혔는지. 나중에 연습으로 맞힌 건 여기 안 잡힌다. */
+  solved?: boolean
+}
 export type Leaderboard = {
   total: number
   entries: LbEntry[]
@@ -475,12 +482,19 @@ export async function getLeaderboard(
   if (playerId) {
     const inTop = entries.find((e) => e.me)
     if (inTop) {
-      me = { rank: inTop.rank, score: inTop.score, nick: inTop.nick, attempt: inTop.attempt }
+      me = {
+        rank: inTop.rank,
+        score: inTop.score,
+        nick: inTop.nick,
+        attempt: inTop.attempt,
+        solved: inTop.solved,
+      }
     } else {
-      const [rank, score, att] = await Promise.all([
+      const [rank, score, att, solved] = await Promise.all([
         redis.zrevrank(zKey(round), playerId),
         redis.zscore(zKey(round), playerId),
         redis.hget(attKey(round), playerId),
+        redis.hget(solvedKey(round), playerId),
       ])
       if (rank != null && score != null) {
         me = {
@@ -488,6 +502,7 @@ export async function getLeaderboard(
           score: Number(score),
           nick: nickOf(playerId),
           attempt: att != null && Number(att) > 0 ? Number(att) : undefined,
+          solved: solved != null,
         }
       }
     }

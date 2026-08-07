@@ -90,7 +90,9 @@ function ResultInner() {
         thumb,
         hidden: !e.me && !thumb,
         attempt: e.attempt,
-        solved: e.me ? state.solved || e.solved : e.solved,
+        // 당일에 맞힌 것만 '맞힘 ✓' 이다. 내 화면에서만 배지가 붙으면
+        // 남들이 보는 리더보드와 어긋난다.
+        solved: e.solved,
         like: e.like,
         wow: e.wow,
         myLike: mine.has(`${id}:like`),
@@ -141,11 +143,16 @@ function ResultInner() {
   const myRank = rows.find((r) => r.me)?.rank ?? lb?.me?.rank ?? 0
   const total = lb?.total ?? 0
   /**
-   * 연습으로 푼 회차 — 로컬엔 내 기록이 있는데 서버 리더보드엔 내가 없다.
-   * (지난 회차는 신원을 보내지 않으므로 순위가 매겨지지 않는다.)
-   * 순위 0등으로 보여주면 꼴찌처럼 읽히니 '순위 미포함'이라고 밝힌다.
+   * 이 회차 기록이 순위에 들어가지 않는 두 경우 —
+   * 1) 연습으로만 그렸다: 신원을 안 보내므로 서버 리더보드에 내가 없다.
+   * 2) 당일에 못 맞혔다: 그날 남긴 점수는 리더보드에 있지만, 정답은 며칠 뒤
+   *    연습으로 맞힌 것이다. 그 회차를 완주한 게 아니므로 등수를 앞세우지 않는다.
+   * 어느 쪽이든 0등·엉뚱한 등수로 보여주면 오해를 부른다.
    */
-  const notRanked = lb !== null && state.attempts > 0 && !lb.me && !rows.some((r) => r.me)
+  const onBoard = lb !== null && (!!lb.me || rows.some((r) => r.me))
+  const solvedOnDay = !!lb?.me?.solved
+  const lateSolve = onBoard && state.solved && !solvedOnDay
+  const notRanked = lb !== null && state.attempts > 0 && (!onBoard || lateSolve)
   const top3 = rows.slice(0, 3)
 
   // 처음엔 일부만 그리고 "더 보기". 내 순위는 항상 포함시킨다.
@@ -198,7 +205,7 @@ function ResultInner() {
                 </span>
                 <span className="whitespace-nowrap opacity-90">
                   {notRanked
-                    ? `연습 · 순위 미포함 · ${state.attempts}번 시도`
+                    ? `${lateSolve ? '당일 미완성' : '연습'} · 순위 미포함 · ${state.attempts}번 시도`
                     : `${total}명 중 ${myRank}등 · 상위 ${topPercent(myRank, total)}% · ${state.attempts}번 시도`}
                 </span>
               </div>
@@ -214,7 +221,9 @@ function ResultInner() {
                   {notRanked ? (
                     <>
                       <div className="font-exp text-[22px] font-black leading-none">미포함</div>
-                      <div className="text-[11px] font-extrabold">연습 기록</div>
+                      <div className="text-[11px] font-extrabold">
+                        {lateSolve ? '당일 미완성' : '연습 기록'}
+                      </div>
                     </>
                   ) : (
                     <>
@@ -334,10 +343,12 @@ function ResultInner() {
               </SectionLabel>
               {notRanked && (
                 <p className="mb-3 border border-dashed border-line bg-field px-3 py-2 text-[12px] font-bold text-muted">
-                  연습으로 그린 그림이에요 — 리더보드에 올라가지 않아 순위에 포함되지 않아요.
+                  {lateSolve
+                    ? '그날 안에 맞히지 못한 회차예요 — 그때 남긴 점수는 리더보드에 그대로 있지만, 나중에 맞힌 건 순위에 포함되지 않아요.'
+                    : '연습으로 그린 그림이에요 — 리더보드에 올라가지 않아 순위에 포함되지 않아요.'}
                 </p>
               )}
-              <AttemptGrid history={state.history} practice={notRanked} />
+              <AttemptGrid history={state.history} practice={!onBoard} />
             </div>
           )}
 
