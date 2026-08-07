@@ -11,7 +11,14 @@ import { createHash } from 'node:crypto'
 
 import { Redis } from '@upstash/redis'
 
-import { PLACEMENT_ROUNDS, RANK_EPOCH, RANK_HINT_UNLOCK, dailyPerformance, ratingFrom } from '@/lib/rank'
+import {
+  PLACEMENT_ROUNDS,
+  RANK_EPOCH,
+  RANK_HINT_UNLOCK,
+  RANK_SKETCH_UNLOCK,
+  dailyPerformance,
+  ratingFrom,
+} from '@/lib/rank'
 
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
@@ -211,9 +218,16 @@ export async function updateRank(
 ): Promise<{ rating: number; rounds: number } | null> {
   if (!redis) return null
 
-  // 글자 수 힌트를 연 날은 성적이 깎인다 — 힌트 사용은 서버에 기록돼 있다.
-  const hintUsed = !!(await redis.hget(rmHintKey(round), playerId))
-  const performance = dailyPerformance({ ...input, hintUsed })
+  // 힌트를 연 날은 성적이 깎인다 — 열람 사실은 서버에 기록돼 있다.
+  const [hintUsed, sketchUsed] = await Promise.all([
+    redis.hget(rmHintKey(round), playerId),
+    redis.hget(rmSketchKey(round), playerId),
+  ])
+  const performance = dailyPerformance({
+    ...input,
+    hintUsed: !!hintUsed,
+    sketchUsed: !!sketchUsed,
+  })
   const saved = await redis.hget(rankPerfKey(playerId), String(round))
   if (saved != null && Number(saved) === performance) return null
 
@@ -245,6 +259,7 @@ const rmBestKey = (round: number) => `rm${RANK_EPOCH}:${round}:best`
 const rmAttKey = (round: number) => `rm${RANK_EPOCH}:${round}:att`
 const rmSolvedKey = (round: number) => `rm${RANK_EPOCH}:${round}:solved`
 const rmHintKey = (round: number) => `rm${RANK_EPOCH}:${round}:hint`
+const rmSketchKey = (round: number) => `rm${RANK_EPOCH}:${round}:sketch`
 
 /** 랭크 모드 제출 1회 — 최고 점수와 시도 횟수를 기록하고 현재 최고를 돌려준다. */
 export async function submitRankAttempt(
@@ -264,17 +279,20 @@ export async function submitRankAttempt(
 }
 
 /**
- * 랭크 글자 수 힌트 열람 — RANK_HINT_UNLOCK 회를 그린 뒤에만 허용하고,
- * 열었다는 사실을 기록한다(성적 벌점의 근거). 한 번 열면 되돌리지 않는다.
+ * 랭크 힌트 열람 — 정해진 시도 횟수를 넘긴 뒤에만 허용하고, 열었다는 사실을
+ * 기록한다(성적 벌점의 근거). 한 번 열면 되돌리지 않는다.
  */
 export async function openRankHint(
   round: number,
   playerId: string,
+  kind: 'letters' | 'sketch' = 'letters',
 ): Promise<{ ok: boolean; attempts: number }> {
   if (!redis) return { ok: true, attempts: 0 }
   const attempts = Number(await redis.hget(rmAttKey(round), playerId)) || 0
-  if (attempts < RANK_HINT_UNLOCK) return { ok: false, attempts }
-  await redis.hset(rmHintKey(round), { [playerId]: 1 })
+  const need = kind === 'sketch' ? RANK_SKETCH_UNLOCK : RANK_HINT_UNLOCK
+  if (attempts < need) return { ok: false, attempts }
+  const key = kind === 'sketch' ? rmSketchKey(round) : rmHintKey(round)
+  await redis.hset(key, { [playerId]: 1 })
   return { ok: true, attempts }
 }
 

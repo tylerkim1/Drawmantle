@@ -20,6 +20,8 @@ export function dailyPerformance(input: {
   attempts: number
   /** 글자 수 힌트를 열었는지 — 열고 맞히면 성적이 크게 깎인다. */
   hintUsed?: boolean
+  /** AI 그림 힌트를 열었는지 — 40회 뒤에 열리고, 여기서 한 번 더 깎인다. */
+  sketchUsed?: boolean
 }): number {
   const best = Math.max(0, Math.min(100, Math.round(input.best)))
   if (input.attempts <= 0) return 0
@@ -31,15 +33,26 @@ export function dailyPerformance(input: {
   const quality = best / 100
   const efficiency = Math.max(0, Math.min(1, 1 - (input.attempts - 1) / EFFICIENT_ATTEMPTS))
   const raw = 60 + 25 * quality + 15 * efficiency
-  // 힌트 벌점은 맞힌 날에만 의미가 있다. 크게 깎아도 못 맞힌 날(최대 40)보다는
-  // 위에 있도록 0.6 배 — 힌트를 열지언정 맞히는 쪽이 항상 이득이다.
-  return Math.round(input.hintUsed ? raw * RANK_HINT_PENALTY : raw)
+
+  let multiplier = 1
+  if (input.hintUsed) multiplier *= RANK_HINT_PENALTY
+  if (input.sketchUsed) multiplier *= RANK_SKETCH_PENALTY
+  if (multiplier === 1) return Math.round(raw)
+  // 크게 깎되 못 맞힌 날(최대 40)보다는 항상 위에 두는 바닥값 —
+  // 힌트를 열었더라도 끝까지 맞히는 쪽이 이득이어야 한다.
+  return Math.round(Math.max(RANK_HINT_FLOOR, raw * multiplier))
 }
 
 /** 랭크 글자 수 힌트 — 이만큼 그려야 열 수 있다. */
 export const RANK_HINT_UNLOCK = 20
-/** 힌트를 열고 맞히면 그날 성적에 곱하는 배율. */
+/** 랭크 AI 그림 힌트 — 이만큼 그려야 열 수 있다. */
+export const RANK_SKETCH_UNLOCK = 40
+/** 글자 수 힌트를 열고 맞혔을 때 곱하는 배율. */
 export const RANK_HINT_PENALTY = 0.6
+/** AI 그림 힌트를 열고 맞혔을 때 곱하는 배율(글자 수와 곱해진다). */
+export const RANK_SKETCH_PENALTY = 0.75
+/** 힌트를 써도 맞히면 최소 이만큼은 준다 — 못 맞힌 날 상한(40)보다 위. */
+export const RANK_HINT_FLOOR = 45
 
 /** 이 횟수 안에 맞히면 효율 점수가 남는다. 그 이상은 효율 0. */
 export const EFFICIENT_ATTEMPTS = 30

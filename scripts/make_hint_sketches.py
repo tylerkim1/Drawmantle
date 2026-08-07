@@ -46,7 +46,8 @@ ALIASES = {
 
 TARGET = 85          # 이 점수에 가장 가까운 그림을 고른다
 BAND = (70, 96)      # 대역 밖만 있으면 최고점을 쓴다
-CANDIDATES = 6       # 회차당 채점할 낙서 수
+FLOOR = 60           # 이보다 낮으면 다른 걸 그린 그림이다 — 힌트로 쓰지 않는다
+CANDIDATES = 4       # 후보 카테고리당 채점할 낙서 수
 FETCH_BYTES = 400_000
 
 def fetch_drawings(category: str) -> list[list[list[int]]]:
@@ -101,10 +102,43 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rounds", type=int, default=40, help="1회차부터 여기까지 생성")
     ap.add_argument("--only", type=int, default=0, help="한 회차만 다시 생성")
+    ap.add_argument("--rank", action="store_true", help="랭크 풀(lib/rank-words.ts)로 생성")
     args = ap.parse_args()
 
-    rows = ROW.findall((ROOT / "lib" / "rounds.ts").read_text(encoding="utf-8"))
+    pool = "rank" if args.rank else "normal"
+    words_file = "rank-words.ts" if args.rank else "rounds.ts"
+    prefix = "r" if args.rank else "n"
+    manifest_const = "RANK_SKETCH_HINTS" if args.rank else "SKETCH_HINTS"
+
+    rows = ROW.findall((ROOT / "lib" / words_file).read_text(encoding="utf-8"))
     assert len(rows) == 365, len(rows)
+
+    # Quick, Draw! 345개 카테고리. 라벨과 정확히 같지 않아도 후보로 삼되,
+    # **모델 점수로 걸러낸다** — 엉뚱한 그림은 낮은 점수를 받아 탈락한다.
+    qd_path = ROOT / ".qd-categories.txt"
+    qd = [l.strip() for l in qd_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    qd_set = set(qd)
+
+    def candidates_for(label: str) -> list[str]:
+        l = label.lower().replace("-", " ")
+        out = []
+        alias = ALIASES.get(l)
+        if alias:
+            out.append(alias)
+        if l in qd_set:
+            out.append(l)
+        for form in (l + "s", l[:-1] if l.endswith("s") else ""):
+            if form in qd_set:
+                out.append(form)
+        head = l.split()[-1]
+        out += [c for c in qd if c.split()[-1] == head]
+        out += [c for c in qd if l in c or c in l]
+        seen, uniq = set(), []
+        for c in out:
+            if c not in seen:
+                seen.add(c)
+                uniq.append(c)
+        return uniq[:3]
 
     print("SketchCLIP 로딩(CPU)…", flush=True)
     import torch
@@ -119,8 +153,9 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     manifest_path = ROOT / "lib" / "hint-sketches.ts"
+    manifest_src = manifest_path.read_text(encoding="utf-8")
     existing: dict[int, int] = {}
-    m = re.search(r"SKETCH_HINTS: Record<number, number> = \{([^}]*)\}", manifest_path.read_text(encoding="utf-8"))
+    m = re.search(manifest_const + r": Record<number, number> = \{([^}]*)\}", manifest_src)
     if m:
         for part in m.group(1).split(","):
             part = part.strip()
@@ -134,52 +169,47 @@ def main() -> int:
         if not args.only and round_no in existing:
             continue  # 이미 있음
         word, label, _cat = rows[round_no - 1]
-        category = ALIASES.get(label.lower(), label.lower())
-        drawings = fetch_drawings(category)
-        if not drawings:
-            print(f"#{round_no}: QD 데이터 없음 — 건너뜀", flush=True)
+        scored = []
+        for category in candidates_for(label):
+            for d in fetch_drawings(category):
+                img = render(d)
+                try:
+                    result = inference.score(to_data_url(img), [], label)
+                except Exception as error:
+                    print(f"#{round_no}: 채점 실패 ({type(error).__name__})", flush=True)
+                    continue
+                scored.append((result["score"], img))
+            # 이미 충분히 좋은 그림을 찾았으면 다음 후보 카테고리는 보지 않는다.
+            if any(s[0] >= TARGET for s in scored):
+                break
+        if not scored:
+            print(f"#{round_no}: QD 후보 없음 — 건너뜀", flush=True)
             skipped += 1
             continue
 
-        scored = []
-        for d in drawings:
-            img = render(d)
-            try:
-                result = inference.score(to_data_url(img), [], label)
-            except Exception as error:
-                print(f"#{round_no}: 채점 실패 ({type(error).__name__})", flush=True)
-                continue
-            scored.append((result["score"], img))
-        if not scored:
+        best = max(s[0] for s in scored)
+        if best < FLOOR:
+            # 엉뚱한 그림이다 — 힌트로 쓰면 오히려 방해가 되므로 버린다.
+            print(f"#{round_no}: 최고 {best}점 < {FLOOR} — 버림", flush=True)
             skipped += 1
             continue
 
         in_band = [s for s in scored if BAND[0] <= s[0] <= BAND[1]]
-        pool = in_band or scored
-        score, img = min(pool, key=lambda s: abs(s[0] - TARGET))
-        img.save(out_dir / f"n{round_no}.png")
+        picks = in_band or scored
+        score, img = min(picks, key=lambda s: abs(s[0] - TARGET))
+        img.save(out_dir / f"{prefix}{round_no}.png")
         existing[round_no] = score
         made += 1
         print(f"#{round_no}: 후보 {len(scored)}장 → 채택 {score}점", flush=True)
 
     body = ", ".join(f"{k}: {v}" for k, v in sorted(existing.items()))
-    manifest_path.write_text(
-        """/**
- * AI 그림 힌트 매니페스트 — scripts/make_hint_sketches.py 가 생성한다.
- * 회차 → SketchCLIP 이 그 그림에 준 유사도 점수. 그림 파일은
- * public/hints/n{round}.png 에 있다. 항목이 없는 회차는 힌트가 없는 것.
- *
- * 직접 편집하지 말 것 — 스크립트를 다시 돌리면 덮어써진다.
- */
-export const SKETCH_HINTS: Record<number, number> = { """ + body + """ }
-
-export function sketchHintForRound(round: number): { src: string; score: number } | null {
-  const score = SKETCH_HINTS[round]
-  return score ? { src: `/hints/n${round}.png`, score } : null
-}
-""".replace("${round}", "${round}"),
-        encoding="utf-8",
+    updated = re.sub(
+        manifest_const + r": Record<number, number> = \{[^}]*\}",
+        manifest_const + ": Record<number, number> = { " + body + " }",
+        manifest_path.read_text(encoding="utf-8"),
+        count=1,
     )
+    manifest_path.write_text(updated, encoding="utf-8")
     print(f"\n완료 — 생성 {made} · 건너뜀 {skipped} · 매니페스트 {len(existing)}개", flush=True)
     return 0
 

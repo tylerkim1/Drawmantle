@@ -26,7 +26,7 @@ import { useTheme } from '@/components/theme-provider'
 import { Btn, HomeLink } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
-import { RANK_HINT_UNLOCK } from '@/lib/rank'
+import { RANK_HINT_UNLOCK, RANK_SKETCH_UNLOCK } from '@/lib/rank'
 import { rankCategoryForRound } from '@/lib/rank-words'
 import { GUESS_LIMIT, hintsForRound, todayRound } from '@/lib/rounds'
 import { applyAttempt, getNickname, getPlayerId, useRoundState, type Mode } from '@/lib/store'
@@ -166,24 +166,30 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
     [update],
   )
 
-  /* ── 랭크 글자 수 힌트 — RANK_HINT_UNLOCK회 뒤에만 ──────── */
-  const openRankHint = useCallback(() => {
-    const warning = practice
-      ? `글자 수 힌트를 열까요?`
-      : `글자 수 힌트를 열까요?
-힌트를 열고 맞히면 오늘 성적이 크게 깎여요.`
-    if (!window.confirm(warning)) return
-    if (!practice) {
-      // 열람 사실을 서버에 남긴다 — 이게 벌점의 근거다. 실패해도 UI는 연다
-      // (성적에 이득이 아니라 손해라 악용 여지가 없다).
-      fetch('/api/rank-hint', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ round, playerId: getPlayerId() }),
-      }).catch(() => {})
-    }
-    update((p) => ({ ...p, hintsOpened: [...new Set([...(p.hintsOpened ?? []), 1])] }))
-  }, [practice, round, update])
+  /* ── 랭크 힌트 — 글자 수 20회 · AI 그림 40회 뒤에만 ──────── */
+  const openRankHint = useCallback(
+    (kind: 'letters' | 'sketch') => {
+      const name = kind === 'sketch' ? 'AI 그림' : '글자 수'
+      const cost = kind === 'sketch' ? '추가로 25%' : '40%'
+      const warning = practice
+        ? `${name} 힌트를 열까요?`
+        : `${name} 힌트를 열까요?
+열고 맞히면 오늘 성적이 ${cost} 깎여요.`
+      if (!window.confirm(warning)) return
+      if (!practice) {
+        // 열람 사실을 서버에 남긴다 — 이게 벌점의 근거다. 실패해도 UI는 연다
+        // (성적에 이득이 아니라 손해라 악용 여지가 없다).
+        fetch('/api/rank-hint', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ round, playerId: getPlayerId(), kind }),
+        }).catch(() => {})
+      }
+      const index = kind === 'sketch' ? 3 : 1
+      update((p) => ({ ...p, hintsOpened: [...new Set([...(p.hintsOpened ?? []), index])] }))
+    },
+    [practice, round, update],
+  )
 
   /* ── 단어 맞히기 — 하루 GUESS_LIMIT회 제한 ──────────────── */
   const guessesLeft = Math.max(0, GUESS_LIMIT - (state.guesses ?? 0))
@@ -454,7 +460,12 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
               guessesLeft={guessesLeft}
               isRank={isRank}
               attempts={attemptNo}
-              onOpenRankHint={state.attempts >= RANK_HINT_UNLOCK ? openRankHint : undefined}
+              onOpenRankHint={
+                state.attempts >= RANK_HINT_UNLOCK ? () => openRankHint('letters') : undefined
+              }
+              onOpenRankSketch={
+                state.attempts >= RANK_SKETCH_UNLOCK ? () => openRankHint('sketch') : undefined
+              }
             />
           )}
         </aside>

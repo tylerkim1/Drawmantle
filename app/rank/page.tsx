@@ -100,8 +100,10 @@ export default function RankPage() {
         <div className="text-[11px] font-extrabold tracking-[2px] text-muted">랭크 규칙</div>
         <p className="pretty mt-2 text-[13px] leading-[1.55] text-muted">
           랭크 모드는 <b className="text-ink">카테고리만 주고</b> 일반 모드와 다른 단어로
-          진행돼요. 20회를 그리면 글자 수 힌트를 열 수 있지만, 열고 맞히면 그날 성적이
-          40% 깎여요. 하루 성적(0~100)은 맞혔는지, 유사도, 시도 횟수로 정해져요.
+          진행돼요. <b className="text-ink">20회</b>를 그리면 글자 수, <b className="text-ink">40회</b>를
+          그리면 AI 그림 힌트가 열려요. 열고 맞히면 그날 성적이 각각 40%·25% 깎이지만,
+          힌트를 써도 맞히면 못 맞힌 날보다는 항상 높아요. 하루 성적(0~100)은 맞혔는지,
+          유사도, 시도 횟수로 정해져요.
           레이팅은 <b className="text-ink">최근 {RECENT_WINDOW}판 중 잘한 {COUNTED_BEST}판의 평균</b>이라,
           하루 망쳐도 무너지지 않지만 매일 참여만으로도 오르지 않아요.
         </p>

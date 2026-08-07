@@ -11,3 +11,11 @@ export function sketchHintForRound(round: number): { src: string; score: number 
   const score = SKETCH_HINTS[round]
   return score ? { src: `/hints/n${round}.png`, score } : null
 }
+
+/** 랭크 모드용 — 파일은 public/hints/r{round}.png */
+export const RANK_SKETCH_HINTS: Record<number, number> = {  }
+
+export function rankSketchHintForRound(round: number): { src: string; score: number } | null {
+  const score = RANK_SKETCH_HINTS[round]
+  return score ? { src: `/hints/r${round}.png`, score } : null
+}
