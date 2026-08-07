@@ -90,12 +90,3 @@ export function nextTier(rating: number): { tier: Tier; remaining: number } | nu
   return { tier: upper, remaining: Math.round((upper.min - rating) * 10) / 10 }
 }
 
-/** 주차 — #1~#7 이 0주차. 주간 랭킹 리셋 기준. */
-export function weekOf(round: number): number {
-  return Math.floor((round - 1) / 7)
-}
-
-/** 주차 → 그 주의 회차 범위 */
-export function weekRange(week: number): { first: number; last: number } {
-  return { first: week * 7 + 1, last: week * 7 + 7 }
-}

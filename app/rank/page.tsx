@@ -6,32 +6,20 @@ import { useEffect, useState } from 'react'
 import { BtnLink, Shell } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { RankBoard, RankRow } from '@/lib/leaderboard-store'
-import {
-  COUNTED_BEST,
-  PLACEMENT_ROUNDS,
-  RECENT_WINDOW,
-  nextTier,
-  tierOf,
-  weekOf,
-  weekRange,
-} from '@/lib/rank'
+import { COUNTED_BEST, PLACEMENT_ROUNDS, RECENT_WINDOW, nextTier, tierOf } from '@/lib/rank'
 import { todayRound } from '@/lib/rounds'
 import { getPlayerId, useRoundState } from '@/lib/store'
 
 const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
-type Scope = 'total' | 'week'
-
 export default function RankPage() {
-  const [scope, setScope] = useState<Scope>('total')
   const [board, setBoard] = useState<RankBoard | null>(null)
   const [round] = useState(() => todayRound())
   const { state, ready } = useRoundState(round, 'rank')
 
   useEffect(() => {
     let cancelled = false
-    setBoard(null)
-    fetch(`/api/rank?scope=${scope}&playerId=${encodeURIComponent(getPlayerId())}`)
+    fetch(`/api/rank?playerId=${encodeURIComponent(getPlayerId())}`)
       .then((r) => (r.ok ? (r.json() as Promise<RankBoard>) : null))
       .then((d) => {
         if (!cancelled) setBoard(d ?? { entries: [], me: null })
@@ -42,9 +30,8 @@ export default function RankPage() {
     return () => {
       cancelled = true
     }
-  }, [scope])
+  }, [])
 
-  const week = weekRange(weekOf(round))
   const entries = board?.entries ?? []
   const meInList = entries.some((e) => e.me)
   const me = board?.me ?? null
@@ -86,25 +73,11 @@ export default function RankPage() {
         </BtnLink>
       </div>
 
-      <div className="flex flex-none border-b border-line">
-        {(
-          [
-            ['total', '티어 랭킹'],
-            ['week', `이번 주 최고 (#${week.first}~${week.last})`],
-          ] as [Scope, string][]
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setScope(key)}
-            className={cx(
-              'flex-1 cursor-pointer px-4 py-3 text-[13px] font-extrabold',
-              scope === key ? 'bg-ink text-card' : 'bg-card text-muted',
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex flex-none items-center justify-between border-b border-line bg-field px-6 py-3">
+        <span className="text-[13px] font-extrabold">티어 랭킹</span>
+        <Link href="/rank/archive" className="text-[13px] font-bold">
+          지난 랭크 정답 →
+        </Link>
       </div>
 
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-[6px] px-5 py-4">
@@ -113,12 +86,12 @@ export default function RankPage() {
           <div className="py-12 text-center text-[14px] text-muted">아직 기록이 없어요.</div>
         )}
         {entries.map((row) => (
-          <RankRowView key={`${row.rank}-${row.nick}`} row={row} scope={scope} />
+          <RankRowView key={`${row.rank}-${row.nick}`} row={row} />
         ))}
         {me && !meInList && (
           <>
             <div className="my-1 text-center text-[12px] font-bold text-muted">⋯</div>
-            <RankRowView row={me} scope={scope} />
+            <RankRowView row={me} />
           </>
         )}
       </div>
@@ -185,7 +158,7 @@ function MyTier({ row }: { row: RankRow }) {
   )
 }
 
-function RankRowView({ row, scope }: { row: RankRow; scope: Scope }) {
+function RankRowView({ row }: { row: RankRow }) {
   const tier = tierOf(row.rating)
   return (
     <div
@@ -209,7 +182,7 @@ function RankRowView({ row, scope }: { row: RankRow; scope: Scope }) {
           )}
         </div>
         <div className="text-[11px] font-bold text-muted">
-          {scope === 'week' ? '이번 주 최고 성적' : `${tier.icon} ${tier.name} · ${row.rounds}판`}
+          {tier.icon} {tier.name} · {row.rounds}판
         </div>
       </div>
       <div className="flex-none font-exp text-[20px] font-black">{row.rating.toFixed(1)}</div>

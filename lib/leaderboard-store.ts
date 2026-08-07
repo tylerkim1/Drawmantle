@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 
 import { Redis } from '@upstash/redis'
 
-import { PLACEMENT_ROUNDS, RANK_EPOCH, dailyPerformance, ratingFrom, weekOf } from '@/lib/rank'
+import { PLACEMENT_ROUNDS, RANK_EPOCH, dailyPerformance, ratingFrom } from '@/lib/rank'
 
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
@@ -39,8 +39,6 @@ const rankRatingKey = () => `${RK}:rating`
 const rankRoundsKey = () => `${RK}:rounds`
 const rankZKey = () => `${RK}:total`
 const rankNickKey = () => `${RK}:nick`
-const weekZKey = (week: number) => `${RK}:w:${week}`
-const weekBestKey = (week: number) => `${RK}:w:${week}:best`
 const reactCountKey = (round: number) => `lb:${round}:rc`
 const reactVoterKey = (round: number, voterPub: string) => `lb:${round}:rv:${voterPub}`
 
@@ -228,9 +226,6 @@ export async function updateRank(
     rounds >= PLACEMENT_ROUNDS
       ? redis.zadd(rankZKey(), { score: rating, member: playerId })
       : Promise.resolve(null),
-    // 주간은 그 주의 최고 성적으로 겨룬다 — 며칠 했는지가 아니라 얼마나 잘했는지.
-    redis.zadd(weekZKey(weekOf(round)), { gt: true }, { score: performance, member: playerId }),
-    redis.hset(weekBestKey(weekOf(round)), { [playerId]: rounds }),
   ])
 
   return { rating, rounds }
@@ -282,17 +277,12 @@ export async function getMyRank(playerId: string): Promise<{ rating: number; rou
   return { rating: Number(rating) || 0, rounds: Number(rounds) || 0 }
 }
 
-/** 랭킹 조회 — 'week' 는 그 주 최고 성적, 아니면 레이팅 순. */
-export async function getRank(
-  scope: 'total' | 'week',
-  week: number,
-  playerId?: string,
-  limit = 100,
-): Promise<RankBoard> {
+/** 랭킹 조회 — 레이팅 순. 배치를 끝낸 사람만 표에 들어 있다. */
+export async function getRank(playerId?: string, limit = 100): Promise<RankBoard> {
   if (!redis) return { entries: [], me: null }
 
-  const zKeyName = scope === 'week' ? weekZKey(week) : rankZKey()
-  const roundsKeyName = scope === 'week' ? weekBestKey(week) : rankRoundsKey()
+  const zKeyName = rankZKey()
+  const roundsKeyName = rankRoundsKey()
 
   const raw = (await redis.zrange(zKeyName, 0, limit - 1, {
     rev: true,
@@ -320,7 +310,7 @@ export async function getRank(
       nick: String(pick(nickMap, i, member) ?? '익명'),
       rating: Math.round(Number(raw[i * 2 + 1]) * 10) / 10,
       rounds,
-      placing: scope === 'total' && rounds < PLACEMENT_ROUNDS,
+      placing: rounds < PLACEMENT_ROUNDS,
       me: !!playerId && member === playerId,
     }
   })
@@ -340,7 +330,7 @@ export async function getRank(
         nick: myNick != null ? String(myNick) : '익명',
         rating: Math.round(Number(myRating) * 10) / 10,
         rounds,
-        placing: scope === 'total' && rounds < PLACEMENT_ROUNDS,
+        placing: rounds < PLACEMENT_ROUNDS,
         me: true,
       }
     }

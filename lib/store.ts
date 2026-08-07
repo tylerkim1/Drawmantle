@@ -130,15 +130,16 @@ export function getPlayerId(): string {
 }
 
 /** 아카이브용 — 저장된 회차 전부 */
-export function readAllRounds(): Record<number, RoundState> {
+export function readAllRounds(mode: Mode = 'normal'): Record<number, RoundState> {
   const out: Record<number, RoundState> = {}
   if (typeof window === 'undefined') return out
+  const prefix = mode === 'rank' ? `${NS}:rank${RANK_EPOCH}:` : `${NS}:round:`
   try {
     for (let i = 0; i < window.localStorage.length; i++) {
       const k = window.localStorage.key(i)
-      if (!k || !k.startsWith(`${NS}:round:`)) continue
-      const n = Number(k.slice(`${NS}:round:`.length))
-      if (Number.isFinite(n)) out[n] = readRound(n)
+      if (!k || !k.startsWith(prefix)) continue
+      const n = Number(k.slice(prefix.length))
+      if (Number.isFinite(n)) out[n] = readRound(n, mode)
     }
   } catch {
     /* noop */
