@@ -23,7 +23,7 @@ import {
 } from '@/components/play-panels'
 import { NicknameGate } from '@/components/nickname-gate'
 import { useTheme } from '@/components/theme-provider'
-import { Btn } from '@/components/ui'
+import { Btn, HomeLink } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import type { GuessResponse, ScoreResponse } from '@/lib/features'
 import { rankCategoryForRound } from '@/lib/rank-words'
@@ -217,6 +217,7 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
             best={state.best}
             rank={live?.rank ?? state.bestRank}
             round={round}
+            isRank={isRank}
             practice={practice}
           />
         </div>
@@ -266,6 +267,8 @@ export function PlayInner({ mode = 'normal', round: requested }: { mode?: Mode; 
                 <span>
                   내 최고 <b>{state.best || '—'}</b>
                 </span>
+                {/* 그리다가 나갈 길 — 제목 링크만으로는 눈에 띄지 않는다. */}
+                <HomeLink className="border-white/60 text-white hover:text-white" />
               </div>
             </header>
 

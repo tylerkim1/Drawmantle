@@ -52,7 +52,10 @@ function SolvedBadge({ className }: { className?: string }) {
   )
 }
 
-/** 👍/😲 반응 칩 — 자기 그림엔 못 누르고, 같은 반응은 1회만. */
+/**
+ * 👍/🔥 반응 칩 — 자기 그림엔 못 누르고, 같은 반응은 1회만(다시 누르면 취소).
+ * 그림 위에 얹히는 자리라 배경·테두리를 꽉 채워 둔다 — 반투명하면 선 위에서 사라진다.
+ */
 function ReactChips({
   entry,
   onReact,
@@ -64,16 +67,14 @@ function ReactChips({
 }) {
   // 아직 못 본 그림(가려진 상태)에는 반응할 수 없다.
   if (!entry.id || entry.hidden) return null
-  const chips: { type: 'like' | 'wow'; emoji: string; count: number; pressed: boolean }[] = [
-    { type: 'like', emoji: '👍', count: entry.like ?? 0, pressed: !!entry.myLike },
-    { type: 'wow', emoji: '😲', count: entry.wow ?? 0, pressed: !!entry.myWow },
+  const chips: { type: 'like' | 'wow'; emoji: string; label: string; count: number; pressed: boolean }[] = [
+    { type: 'like', emoji: '👍', label: '좋아요', count: entry.like ?? 0, pressed: !!entry.myLike },
+    { type: 'wow', emoji: '🔥', label: '멋져요', count: entry.wow ?? 0, pressed: !!entry.myWow },
   ]
   return (
-    <div className={cx('flex gap-1', className)}>
+    <div className={cx('flex gap-[5px]', className)}>
       {chips.map((chip) => {
-        // 누른 반응은 다시 눌러 취소할 수 있다.
         const clickable = !!onReact && !entry.me
-        const label = chip.type === 'like' ? '좋아요' : '놀라워요'
         return (
           <button
             key={chip.type}
@@ -81,17 +82,21 @@ function ReactChips({
             disabled={!clickable}
             onClick={() => onReact?.(entry, chip.type)}
             aria-pressed={chip.pressed}
-            aria-label={chip.pressed ? `${label} 취소` : label}
-            title={clickable ? (chip.pressed ? `${label} 취소` : label) : label}
+            aria-label={chip.pressed ? `${chip.label} 취소` : chip.label}
+            title={clickable ? (chip.pressed ? `${chip.label} 취소` : chip.label) : chip.label}
             className={cx(
-              'flex items-center gap-[3px] border px-[6px] py-px text-[11px] font-bold leading-[1.4]',
-              chip.pressed ? 'border-accent bg-hl text-accent' : 'border-line bg-card text-ink',
-              clickable ? 'cursor-pointer active:translate-y-px' : 'cursor-default',
-              !chip.pressed && !clickable && chip.count === 0 && 'opacity-50',
+              'flex items-center gap-[4px] border-2 px-[7px] py-[2px] text-[14px] leading-[1.25]',
+              chip.pressed
+                ? 'border-accent bg-accent text-white'
+                : 'border-line bg-card text-ink shadow-[2px_2px_0_var(--line)]',
+              clickable
+                ? 'cursor-pointer active:translate-x-px active:translate-y-px active:shadow-none'
+                : 'cursor-default',
             )}
           >
-            {chip.emoji}
-            {chip.count > 0 && <span>{chip.count}</span>}
+            <span>{chip.emoji}</span>
+            {/* 0 도 그대로 보여 준다 — 폭이 들쭉날쭉하지 않고 "누르는 것"임이 드러난다 */}
+            <span className="font-exp text-[12px] font-black">{chip.count}</span>
           </button>
         )
       })}

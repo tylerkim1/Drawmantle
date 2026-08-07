@@ -144,6 +144,25 @@ export function StatChip({
   )
 }
 
+/**
+ * 홈으로 나가는 길. 그리기 화면처럼 몰입하는 화면에도 항상 하나는 있어야 한다.
+ * 색은 얹히는 배경(진한 헤더 / 흰 카드)에 맞춰 className 으로 넘긴다.
+ */
+export function HomeLink({ className }: { className?: string }) {
+  return (
+    <Link
+      href="/"
+      title="홈으로"
+      className={cx(
+        'flex-none border border-current px-[7px] py-px text-[12px] font-bold no-underline hover:no-underline',
+        className,
+      )}
+    >
+      ⌂ 홈
+    </Link>
+  )
+}
+
 /** 시안 곳곳의 섹션 소제목 */
 export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
   return (

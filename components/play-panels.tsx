@@ -585,12 +585,15 @@ export function AlreadyPlayedScreen({
   best,
   rank,
   round,
+  isRank = false,
   practice = false,
   className,
 }: {
   best: number
   rank: number
   round?: number
+  /** 랭크 모드 — 일반 모드의 리더보드·지난 회차로 보내면 안 된다. */
+  isRank?: boolean
   /** 지난 회차 연습을 끝낸 경우 — 다음 회차 카운트다운은 의미가 없다. */
   practice?: boolean
   className?: string
@@ -634,7 +637,8 @@ export function AlreadyPlayedScreen({
             {best}
           </div>
         </div>
-        {!practice && (
+        {/* 랭크 모드는 회차 순위를 매기지 않고(레이팅만 움직인다), 연습은 아예 안 올라간다. */}
+        {!practice && !isRank && (
           <>
             <div className="w-[2px] bg-line" />
             <div>
@@ -656,15 +660,21 @@ export function AlreadyPlayedScreen({
         </>
       )}
 
+      {/* 랭크 모드에는 일반 모드의 리더보드도 지난 회차 목록도 없다. */}
       <BtnLink
-        href={practice && round ? `/result?round=${round}` : '/result'}
+        href={isRank ? '/rank' : practice && round ? `/result?round=${round}` : '/result'}
         size="md"
         className="mt-[22px] w-full max-w-[300px]"
       >
-        {practice ? '이 회차 결과 보기' : '오늘 결과 보기'}
+        {isRank ? '🏅 랭크 순위 보기' : practice ? '이 회차 결과 보기' : '오늘 결과 보기'}
       </BtnLink>
-      <BtnLink href="/archive" variant="ghost" size="sm" className="mt-3 w-full max-w-[300px]">
-        지난 회차 보기
+      <BtnLink
+        href={isRank ? '/' : '/archive'}
+        variant="ghost"
+        size="sm"
+        className="mt-3 w-full max-w-[300px]"
+      >
+        {isRank ? '홈으로' : '지난 회차 보기'}
       </BtnLink>
     </div>
   )
