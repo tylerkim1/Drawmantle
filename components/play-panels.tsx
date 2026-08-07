@@ -7,8 +7,8 @@ import { GaugeBar } from '@/components/gauge-bar'
 import { Btn, BtnLink, SectionLabel } from '@/components/ui'
 import { band, topPercent } from '@/lib/band'
 import { cx } from '@/lib/cx'
-import { sketchHintForRound } from '@/lib/hint-sketches'
-import { RANK_HINT_UNLOCK } from '@/lib/rank'
+import { rankSketchHintForRound, sketchHintForRound } from '@/lib/hint-sketches'
+import { RANK_HINT_UNLOCK, RANK_SKETCH_UNLOCK } from '@/lib/rank'
 import { rankCategoryForRound, rankLetterCountForRound } from '@/lib/rank-words'
 import { GUESS_LIMIT, formatCountdown, hintsForRound, msUntilNextRound } from '@/lib/rounds'
 import type { Attempt } from '@/lib/store'
@@ -241,18 +241,24 @@ export function HintList({
   categoryOnly = false,
   attempts = 0,
   onOpenRankHint,
+  onOpenRankSketch,
 }: {
   round: number
   opened: number[]
   onOpen: (index: number) => void
-  /** 랭크 모드 — 카테고리만 주고 나머지 힌트는 없다. */
+  /** 랭크 모드 — 카테고리만 주고, 시도 횟수를 채워야 힌트가 열린다. */
   categoryOnly?: boolean
   attempts?: number
+  /** 글자 수(20회) */
   onOpenRankHint?: () => void
+  /** AI 그림(40회) */
+  onOpenRankSketch?: () => void
 }) {
   const hints = hintsForRound(round)
   const category = categoryOnly ? rankCategoryForRound(round) : hints.category
   const sketch = categoryOnly ? null : sketchHintForRound(round)
+  // 랭크는 자기 단어 풀이 따로라 그림도 따로다. 없는 회차면 이 힌트 자체가 안 뜬다.
+  const rankSketch = categoryOnly ? rankSketchHintForRound(round) : null
   const optional = categoryOnly
     ? []
     : [
@@ -284,7 +290,9 @@ export function HintList({
   return (
     <div className="mt-6 border-t border-line pt-4">
       <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
-        {categoryOnly ? '힌트 — 카테고리 (글자 수는 20회 뒤)' : '힌트 — 원할 때만 열어보세요'}
+        {categoryOnly
+          ? `힌트 — 카테고리 · 글자 수 ${RANK_HINT_UNLOCK}회 · AI 그림 ${RANK_SKETCH_UNLOCK}회`
+          : '힌트 — 원할 때만 열어보세요'}
       </div>
       <div className="mt-2 flex flex-col gap-[6px]">
         <div className="flex items-center justify-between border border-line bg-field px-3 py-[9px] text-[13px] font-bold">
@@ -312,6 +320,42 @@ export function HintList({
               <span>🔒 글자 수</span>
               <span>
                 {RANK_HINT_UNLOCK}회 그리면 열려요 ({Math.min(attempts, RANK_HINT_UNLOCK)}/{RANK_HINT_UNLOCK})
+              </span>
+            </div>
+          ))}
+
+        {categoryOnly &&
+          rankSketch &&
+          (opened.includes(3) ? (
+            <div className="flex items-center justify-between gap-3 border border-accent bg-hl px-3 py-[9px] text-[13px] font-bold">
+              <span className="text-muted">AI 그림</span>
+              <span className="flex flex-col items-end gap-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={rankSketch.src}
+                  alt="AI가 그린 그림"
+                  className="h-[96px] w-[96px] border border-line bg-white object-contain"
+                />
+                <span className="text-[11px] text-muted">
+                  AI 판정 유사도 <b className="text-ink">{rankSketch.score}</b>
+                </span>
+              </span>
+            </div>
+          ) : onOpenRankSketch ? (
+            <button
+              type="button"
+              onClick={onOpenRankSketch}
+              className="flex cursor-pointer items-center justify-between border border-line bg-card px-3 py-[9px] text-[13px] font-bold text-ink active:translate-y-px"
+            >
+              <span>🔓 AI 그림</span>
+              <span className="text-[11px] text-accent">열면 성적 추가 -25%</span>
+            </button>
+          ) : (
+            <div className="flex items-center justify-between border border-dashed border-line px-3 py-[9px] text-[12px] font-bold text-muted">
+              <span>🔒 AI 그림</span>
+              <span>
+                {RANK_SKETCH_UNLOCK}회 그리면 열려요 ({Math.min(attempts, RANK_SKETCH_UNLOCK)}/
+                {RANK_SKETCH_UNLOCK})
               </span>
             </div>
           ))}
@@ -359,6 +403,7 @@ export function GuessPanel({
   isRank = false,
   attempts = 0,
   onOpenRankHint,
+  onOpenRankSketch,
 }: {
   round: number
   best: number
@@ -375,6 +420,8 @@ export function GuessPanel({
   attempts?: number
   /** 랭크 글자 수 힌트 — RANK_HINT_UNLOCK회를 넘겼을 때만 내려온다. */
   onOpenRankHint?: () => void
+  /** 랭크 AI 그림 힌트 — RANK_SKETCH_UNLOCK회를 넘겼을 때만 내려온다. */
+  onOpenRankSketch?: () => void
 }) {
   const exhausted = guessesLeft <= 0
   const b = band(best)
@@ -497,6 +544,7 @@ export function GuessPanel({
           round={round}
           attempts={attempts}
           onOpenRankHint={onOpenRankHint}
+          onOpenRankSketch={onOpenRankSketch}
           opened={hintsOpened}
           onOpen={onOpenHint}
           categoryOnly={isRank}
@@ -548,9 +596,11 @@ export function DrawSidePanel({
       </div>
       {isRank && (
         <div className="mt-2 text-[12px] font-bold text-muted">
-          {attempts >= RANK_HINT_UNLOCK
-            ? '단어 맞히기에서 글자 수 힌트를 열 수 있어요 (성적 -40%)'
-            : `힌트는 ${RANK_HINT_UNLOCK}회 그리면 글자 수 하나만 열려요`}
+          {attempts >= RANK_SKETCH_UNLOCK
+            ? '단어 맞히기에서 글자 수·AI 그림 힌트를 열 수 있어요 (성적 차감)'
+            : attempts >= RANK_HINT_UNLOCK
+              ? `글자 수 힌트를 열 수 있어요 (-40%) · AI 그림은 ${RANK_SKETCH_UNLOCK}회부터`
+              : `힌트는 ${RANK_HINT_UNLOCK}회에 글자 수, ${RANK_SKETCH_UNLOCK}회에 AI 그림이 열려요`}
         </div>
       )}
 
