@@ -6,7 +6,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: '그맨틀 · Drawmantle',
-  description: '단어 대신 그림으로 맞히는 하루 한 번 퍼즐',
+  description: '단어 대신 그림으로 맞히는 퍼즐',
   applicationName: 'Drawmantle',
 }
 

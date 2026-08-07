@@ -9,6 +9,7 @@ import { NicknameForm } from '@/components/nickname-gate'
 import { Btn, BtnLink, Shell } from '@/components/ui'
 import { band } from '@/lib/band'
 import { formatCountdown, formatHeaderDate, msUntilNextRound, todayRound } from '@/lib/rounds'
+import { APP_VERSION } from '@/lib/version'
 import { getPlayerId, useNickname, useRoundState } from '@/lib/store'
 
 const STEPS = [
@@ -121,15 +122,20 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          {nick && (
-            <button
-              type="button"
-              onClick={() => setRenaming(true)}
-              className="mt-3 text-[12px] font-bold text-muted underline-offset-2 hover:underline"
-            >
-              ✏️ 닉네임 바꾸기 · <b className="text-ink">{nick}</b>
-            </button>
-          )}
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {nick && (
+              <button
+                type="button"
+                onClick={() => setRenaming(true)}
+                className="text-[12px] font-bold text-muted underline-offset-2 hover:underline"
+              >
+                ✏️ 닉네임 바꾸기 · <b className="text-ink">{nick}</b>
+              </button>
+            )}
+            <span className="font-exp text-[11px] font-bold tabular-nums text-muted opacity-70">
+              v{APP_VERSION}
+            </span>
+          </div>
         </div>
       </div>
 
