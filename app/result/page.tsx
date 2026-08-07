@@ -140,6 +140,12 @@ function ResultInner() {
 
   const myRank = rows.find((r) => r.me)?.rank ?? lb?.me?.rank ?? 0
   const total = lb?.total ?? 0
+  /**
+   * 연습으로 푼 회차 — 로컬엔 내 기록이 있는데 서버 리더보드엔 내가 없다.
+   * (지난 회차는 신원을 보내지 않으므로 순위가 매겨지지 않는다.)
+   * 순위 0등으로 보여주면 꼴찌처럼 읽히니 '순위 미포함'이라고 밝힌다.
+   */
+  const notRanked = lb !== null && state.attempts > 0 && !lb.me && !rows.some((r) => r.me)
   const top3 = rows.slice(0, 3)
 
   // 처음엔 일부만 그리고 "더 보기". 내 순위는 항상 포함시킨다.
@@ -191,7 +197,9 @@ function ResultInner() {
                   내 기록 <b className="text-[16px]">{state.best}점</b>
                 </span>
                 <span className="whitespace-nowrap opacity-90">
-                  {total}명 중 {myRank}등 · 상위 {topPercent(myRank, total)}% · {state.attempts}번 시도
+                  {notRanked
+                    ? `연습 · 순위 미포함 · ${state.attempts}번 시도`
+                    : `${total}명 중 ${myRank}등 · 상위 ${topPercent(myRank, total)}% · ${state.attempts}번 시도`}
                 </span>
               </div>
 
@@ -203,8 +211,17 @@ function ResultInner() {
                 </div>
                 <div>
                   <div className="text-[11px] font-bold opacity-80">순위</div>
-                  <div className="font-exp text-[34px] font-black leading-none">{myRank}등</div>
-                  <div className="text-[11px] font-extrabold">상위 {topPercent(myRank, total)}%</div>
+                  {notRanked ? (
+                    <>
+                      <div className="font-exp text-[22px] font-black leading-none">미포함</div>
+                      <div className="text-[11px] font-extrabold">연습 기록</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-exp text-[34px] font-black leading-none">{myRank}등</div>
+                      <div className="text-[11px] font-extrabold">상위 {topPercent(myRank, total)}%</div>
+                    </>
+                  )}
                 </div>
                 <div>
                   <div className="text-[11px] font-bold opacity-80">참여</div>
@@ -315,7 +332,12 @@ function ResultInner() {
               <SectionLabel className="mb-3">
                 이번 회차 내 그림 · {state.history.length}번 시도 · 유사도 높은 순
               </SectionLabel>
-              <AttemptGrid history={state.history} />
+              {notRanked && (
+                <p className="mb-3 border border-dashed border-line bg-field px-3 py-2 text-[12px] font-bold text-muted">
+                  연습으로 그린 그림이에요 — 리더보드에 올라가지 않아 순위에 포함되지 않아요.
+                </p>
+              )}
+              <AttemptGrid history={state.history} practice={notRanked} />
             </div>
           )}
 
@@ -351,6 +373,7 @@ function ResultInner() {
                     total,
                     thumb: state.lastThumb ?? state.thumb,
                     answer: answer ?? undefined,
+                    practice: notRanked,
                   }}
                 />
               </div>

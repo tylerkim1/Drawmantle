@@ -14,6 +14,8 @@ export type ShareData = {
   thumb?: string
   /** 정답 단어 (맞힌 뒤라 카드에 실어도 된다) */
   answer?: string
+  /** 연습으로 푼 지난 회차 — 순위가 없으므로 등수 대신 그렇게 밝힌다. */
+  practice?: boolean
 }
 
 function cssVar(name: string, fallback: string) {
@@ -115,7 +117,7 @@ async function renderShareImage(data: ShareData): Promise<string> {
   if (data.answer) {
     ctx.fillStyle = muted
     ctx.font = '700 12px Archivo, system-ui, sans-serif'
-    ctx.fillText('오늘의 단어', center - 62, infoY - 16)
+    ctx.fillText(data.practice ? '이 회차 정답' : '오늘의 단어', center - 62, infoY - 16)
     ctx.fillStyle = ink
     ctx.font = '900 26px Archivo, system-ui, sans-serif'
     ctx.fillText(data.answer, center - 62, infoY + 12)
@@ -138,7 +140,9 @@ async function renderShareImage(data: ShareData): Promise<string> {
   ctx.fillStyle = ink
   ctx.font = '700 14px Archivo, system-ui, sans-serif'
   ctx.fillText(
-    `${data.total}명 중 ${data.rank}등 · 상위 ${topPercent(data.rank, data.total)}%`,
+    data.practice
+      ? '지난 회차 연습 · 순위 미포함'
+      : `${data.total}명 중 ${data.rank}등 · 상위 ${topPercent(data.rank, data.total)}%`,
     center,
     infoY + 60,
   )
@@ -190,7 +194,9 @@ export function ShareCard({ data }: { data: ShareData }) {
             await nav.share({
               files: [file],
               title: `그맨틀 #${data.round}`,
-              text: `그맨틀 #${data.round} · 내 그림 ${data.score}점 · ${data.total}명 중 ${data.rank}등`,
+              text: data.practice
+                ? `그맨틀 #${data.round} 연습 · 내 그림 ${data.score}점`
+                : `그맨틀 #${data.round} · 내 그림 ${data.score}점 · ${data.total}명 중 ${data.rank}등`,
             })
             return
           }
@@ -242,7 +248,9 @@ export function ShareCard({ data }: { data: ShareData }) {
         <div className="mt-5 flex items-end justify-center gap-8">
           {data.answer && (
             <div>
-              <div className="text-[11px] font-bold text-muted">오늘의 단어</div>
+              <div className="text-[11px] font-bold text-muted">
+                {data.practice ? '이 회차 정답' : '오늘의 단어'}
+              </div>
               <div className="font-exp text-[26px] font-black leading-tight">{data.answer}</div>
             </div>
           )}
@@ -258,7 +266,9 @@ export function ShareCard({ data }: { data: ShareData }) {
         </div>
 
         <div className="mt-4 border-t border-line pt-3 text-[14px] font-bold">
-          {data.total}명 중 {data.rank}등 · 상위 {topPercent(data.rank, data.total)}%
+          {data.practice
+            ? '지난 회차 연습 · 순위 미포함'
+            : `${data.total}명 중 ${data.rank}등 · 상위 ${topPercent(data.rank, data.total)}%`}
         </div>
         <div className="mt-[14px] text-[11px] font-bold tracking-[2px] text-muted">DRAWMANTLE.GAME</div>
       </div>

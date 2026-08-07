@@ -11,14 +11,22 @@ function AttemptTile({
   attempt,
   index,
   size,
+  practice = false,
 }: {
   attempt: Attempt
   index: number
   size: 'sm' | 'md'
+  /** 연습 기록 — 리더보드에 올라가지 않는다. 점선으로 구분한다. */
+  practice?: boolean
 }) {
   return (
     <div className={cx('flex-none', size === 'sm' ? 'w-[56px]' : 'w-[72px]')}>
-      <div className="relative aspect-square border border-line bg-paper">
+      <div
+        className={cx(
+          'relative aspect-square bg-paper',
+          practice ? 'border border-dashed border-muted' : 'border border-line',
+        )}
+      >
         {attempt.thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -31,7 +39,12 @@ function AttemptTile({
             —
           </span>
         )}
-        <span className="absolute left-0 top-0 bg-line px-[5px] py-px text-[10px] font-black text-card">
+        <span
+          className={cx(
+            'absolute left-0 top-0 px-[5px] py-px text-[10px] font-black text-card',
+            practice ? 'bg-muted' : 'bg-line',
+          )}
+        >
           {index + 1}
         </span>
       </div>
@@ -59,11 +72,17 @@ export function byScore<T>(items: T[], score: (item: T) => number): { item: T; i
 }
 
 /** 격자로 펼쳐 보기 — 결과 페이지·다이얼로그용. */
-export function AttemptGrid({ history }: { history: Attempt[] }) {
+export function AttemptGrid({
+  history,
+  practice = false,
+}: {
+  history: Attempt[]
+  practice?: boolean
+}) {
   return (
     <div className="flex flex-wrap gap-3">
       {byScore(history, (h) => h.score).map(({ item, index }) => (
-        <AttemptTile key={index} attempt={item} index={index} size="md" />
+        <AttemptTile key={index} attempt={item} index={index} size="md" practice={practice} />
       ))}
     </div>
   )
