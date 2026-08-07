@@ -237,18 +237,25 @@ export const GridTile = forwardRef<
         />
       )}
 
-      <ReactChips entry={entry} onReact={onReact} className="absolute bottom-[26px] left-1" />
-
-      <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-1 border-t border-line bg-card px-2 py-[3px]">
-        <span className={cx('truncate text-[10px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
-          {entry.nick}
-        </span>
-        {entry.attempt && (
-          <span className="flex-none text-[9px] font-bold text-muted">{entry.attempt}회</span>
-        )}
-        <span className="flex-none font-exp text-[16px] font-black" style={{ color: b.color }}>
-          {entry.score}
-        </span>
+      {/* 반응 칩과 이름줄을 한 흐름에 둔다 — 따로 띄우면 칩 아래가 이름줄에 잘린다.
+          빈 자리로는 클릭이 통과해야 뒤의 갤러리 열기 버튼이 계속 먹는다. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col">
+        <ReactChips
+          entry={entry}
+          onReact={onReact}
+          className="pointer-events-auto mb-[6px] ml-1 self-start"
+        />
+        <div className="flex items-center justify-between gap-1 border-t border-line bg-card px-2 py-[3px]">
+          <span className={cx('truncate text-[10px] font-bold', entry.me ? 'text-accent' : 'text-ink')}>
+            {entry.nick}
+          </span>
+          {entry.attempt && (
+            <span className="flex-none text-[9px] font-bold text-muted">{entry.attempt}회</span>
+          )}
+          <span className="flex-none font-exp text-[16px] font-black" style={{ color: b.color }}>
+            {entry.score}
+          </span>
+        </div>
       </div>
       <span className="sr-only">
         {entry.score}점{entry.solved ? ' · 맞힘' : ''}
