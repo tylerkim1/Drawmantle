@@ -15,6 +15,11 @@ const INFERENCE_TIMEOUT_MS = 30_000
 // a remote inference service (Hugging Face Space). Otherwise we spawn the local
 // Python worker for development.
 const REMOTE_ENDPOINT = process.env.SKETCHCLIP_ENDPOINT
+/**
+ * CPU 전용 폴백 Space(space-cpu/). GPU 할당량이 바닥나거나 대기열에 밀렸을 때
+ * 여기로 넘어간다 — 요청당 몇 초 느리지만 할당량이 없어 채점이 멈추지 않는다.
+ */
+const REMOTE_CPU_ENDPOINT = process.env.SKETCHCLIP_CPU_ENDPOINT
 const REMOTE_SECRET = process.env.SKETCHCLIP_SECRET
 /**
  * Hugging Face 액세스 토큰(선택). ZeroGPU 는 익명 호출을 대기열 맨 뒤로 돌리고
@@ -248,8 +253,9 @@ async function remoteScore(
   candidates: string[],
   target: string,
   useToken = true,
+  endpoint = REMOTE_ENDPOINT,
 ): Promise<SketchClipResult> {
-  const base = REMOTE_ENDPOINT!.replace(/\/$/, '')
+  const base = endpoint!.replace(/\/$/, '')
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
   try {
@@ -307,13 +313,27 @@ export async function visionScore(
   const target = isRank ? rankVisionLabelForRound(round) : visionLabelForRound(round)
   if (REMOTE_ENDPOINT) {
     try {
-      return await remoteScore(dataUrl, [target], target)
+      try {
+        return await remoteScore(dataUrl, [target], target)
+      } catch (error) {
+        // 토큰 계정의 하루 할당량이 끝났으면 익명으로 한 번 더 — 우선순위는 낮지만
+        // 별도 대기열이라 대개는 채점이 된다. 게임이 멈추는 것보다 낫다.
+        if (error instanceof GpuQuotaError && HF_TOKEN) {
+          console.warn('ZeroGPU quota exhausted for the token — retrying anonymously')
+          return await remoteScore(dataUrl, [target], target, false)
+        }
+        throw error
+      }
     } catch (error) {
-      // 토큰 계정의 하루 할당량이 끝났으면 익명으로 한 번 더 — 우선순위는 낮지만
-      // 별도 대기열이라 대개는 채점이 된다. 게임이 멈추는 것보다 낫다.
-      if (error instanceof GpuQuotaError && HF_TOKEN) {
-        console.warn('ZeroGPU quota exhausted for the token — retrying anonymously')
-        return await remoteScore(dataUrl, [target], target, false)
+      // GPU 가 어떤 이유로든 못 받아주면(할당량·대기열·시간초과) CPU Space 로.
+      // 몇 초 느린 채점이 채점 불가보다 낫다. 진짜 모델 오류는 그대로 던진다.
+      const gpuUnavailable =
+        error instanceof GpuQuotaError ||
+        error instanceof GpuBusyError ||
+        (error instanceof Error && error.name === 'AbortError')
+      if (gpuUnavailable && REMOTE_CPU_ENDPOINT) {
+        console.warn('GPU unavailable — falling back to the CPU space')
+        return await remoteScore(dataUrl, [target], target, false, REMOTE_CPU_ENDPOINT)
       }
       throw error
     }

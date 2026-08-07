@@ -1,0 +1,7 @@
+# CPU 전용 — spaces 패키지가 필요 없다. torch 는 CPU 휠이 설치된다.
+torch==2.8.0
+numpy
+pillow==10.4.0
+ftfy==6.2.3
+regex==2024.11.6
+gradio==5.9.1
