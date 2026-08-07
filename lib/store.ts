@@ -25,6 +25,12 @@ export type RoundState = {
   hintsOpened?: number[]
   /** 이 회차에 사용한 단어 맞히기 횟수 (하루 GUESS_LIMIT회 제한) */
   guesses?: number
+  /**
+   * 내가 '정답 보기'를 눌러 정답을 확인한 회차인지.
+   * 정답은 **맞히거나 직접 열어보거나** 둘 중 하나로만 공개된다 — 지난 회차라고
+   * 저절로 보여주면, 다음에 그 회차를 풀어 보려던 사람의 재미를 뺏는다.
+   */
+  revealed?: boolean
 }
 
 const NS = 'drawmantle:v1'
@@ -74,6 +80,11 @@ export function writeRound(state: RoundState, mode: Mode = 'normal') {
     }
   }
   window.dispatchEvent(new CustomEvent('drawmantle:changed', { detail: state.round }))
+}
+
+/** 이 회차의 정답을 열어 본다 — 되돌리지 않는다. */
+export function revealRound(round: number, mode: Mode = 'normal') {
+  writeRound({ ...readRound(round, mode), revealed: true }, mode)
 }
 
 /**

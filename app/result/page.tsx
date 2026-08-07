@@ -13,7 +13,7 @@ import { topPercent } from '@/lib/band'
 import type { Entry } from '@/lib/leaderboard'
 import type { Leaderboard } from '@/lib/leaderboard-store'
 import { answerForRound, formatShortDate, dateForRound, todayRound } from '@/lib/rounds'
-import { getPlayerId, useNickname, useRoundState } from '@/lib/store'
+import { getPlayerId, revealRound, useNickname, useRoundState } from '@/lib/store'
 
 export default function ResultPage() {
   return (
@@ -29,10 +29,13 @@ function ResultInner() {
   const qs = Number(params.get('round'))
   const round = Number.isFinite(qs) && qs > 0 ? qs : today
 
-  const { state, ready } = useRoundState(round)
+  const { state, ready, update } = useRoundState(round)
   const isPast = round < today
-  // 안 해본 지난 회차는 지금이라도 플레이할 수 있으므로 정답을 미리 보여주지 않는다.
-  const revealed = state.solved || (isPast && state.attempts > 0)
+  /**
+   * 정답은 **맞히거나, 내가 직접 열어보거나** 둘 중 하나로만 공개된다.
+   * 지난 회차라고 저절로 보여주면 나중에 그 회차를 풀어 볼 기회가 사라진다.
+   */
+  const revealed = state.solved || !!state.revealed
 
   const nick = useNickname()
 
@@ -218,10 +221,28 @@ function ResultInner() {
           <div className="flex flex-none flex-col gap-2 border-b border-line bg-hl px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[13px] font-bold leading-[1.5] text-ink">
               단어를 맞히면 정답과 다른 사람의 그림이 공개돼요.
+              {isPast && ' 지금 풀어봐도 되고, 정답만 열어봐도 돼요.'}
             </p>
-            <BtnLink href="/play" size="sm" className="flex-none">
-              {played ? '이어서 그리기' : '오늘의 그림 그리기'}
-            </BtnLink>
+            <div className="flex flex-none gap-2">
+              <BtnLink href={isPast ? `/play?round=${round}` : '/play'} size="sm">
+                {isPast ? '이 회차 그려보기' : played ? '이어서 그리기' : '오늘의 그림 그리기'}
+              </BtnLink>
+              {/* 오늘 회차에는 정답 보기가 없다 — 맞혀야 열린다. */}
+              {isPast && (
+                <Btn
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (confirm(`#${round} 정답을 열어볼까요? 다시 숨길 수 없어요.`)) {
+                      revealRound(round)
+                      update((prev) => ({ ...prev, revealed: true }))
+                    }
+                  }}
+                >
+                  정답 보기
+                </Btn>
+              )}
+            </div>
           </div>
         )}
 
@@ -319,7 +340,14 @@ function ResultInner() {
 
         {/* ══ 하단 바 ═════════════════════════════════════ */}
         <div className="sticky bottom-0 flex flex-none items-center gap-3 border-t border-line bg-card px-5 py-3">
-          {played ? (
+          {/* 지난 회차를 보고 있으면 오늘로 돌아갈 길이 반드시 있어야 한다 —
+              예전에는 시도 기록이 있으면 이 줄이 통째로 '내 그림으로 이동'이 되어
+              그 회차에 갇혔다. */}
+          {isPast ? (
+            <BtnLink href="/play" size="sm" className="flex-1">
+              오늘 회차 그리기 →
+            </BtnLink>
+          ) : played ? (
             <Btn variant="dark" size="sm" className="flex-1" onClick={scrollToMe}>
               ↓ 내 그림({myRank}등)으로 이동
             </Btn>

@@ -9,22 +9,23 @@ import { cx } from '@/lib/cx'
 import { dailyPerformance } from '@/lib/rank'
 import { rankAnswerForRound, rankCategoryForRound } from '@/lib/rank-words'
 import { dateForRound, formatShortDate, todayRound } from '@/lib/rounds'
-import { readAllRounds, type RoundState } from '@/lib/store'
+import { readAllRounds, revealRound, type RoundState } from '@/lib/store'
 
 const WINDOW = 21 // 최근 21회차
 
 /**
- * 지난 랭크 회차 — 정답을 그냥 보여 준다.
- * 랭크는 지난 회차를 다시 도전할 수 없으므로(레이팅이 걸려 있어 연습으로도 열지
- * 않는다) 가려 둘 이유가 없다. 오늘 회차만 진행 중이라 감춘다.
+ * 지난 랭크 회차 — 정답을 **열어볼 수 있다**. 랭크는 지난 회차를 다시 도전할 수
+ * 없으므로(레이팅이 걸려 있다) 언제든 열 수 있게 두되, 저절로 보여주지는 않는다.
+ * 정답을 볼지 말지는 항상 본인이 고른다. 오늘 회차는 진행 중이라 열 수 없다.
  */
 export default function RankArchivePage() {
   const [today] = useState(() => todayRound())
   const [saved, setSaved] = useState<Record<number, RoundState>>({})
   const [ready, setReady] = useState(false)
 
+  const reload = () => setSaved(readAllRounds('rank'))
   useEffect(() => {
-    setSaved(readAllRounds('rank'))
+    reload()
     setReady(true)
   }, [])
 
@@ -56,7 +57,17 @@ export default function RankArchivePage() {
 
       <div className="scroll-y flex flex-1 flex-col gap-[10px] px-5 py-4">
         {rounds.map((r) => (
-          <RankArchiveCard key={r} round={r} today={today} state={saved[r]} ready={ready} />
+          <RankArchiveCard
+            key={r}
+            round={r}
+            today={today}
+            state={saved[r]}
+            ready={ready}
+            onReveal={() => {
+              revealRound(r, 'rank')
+              reload()
+            }}
+          />
         ))}
       </div>
     </Shell>
@@ -68,13 +79,16 @@ function RankArchiveCard({
   today,
   state,
   ready,
+  onReveal,
 }: {
   round: number
   today: number
   state?: RoundState
   ready: boolean
+  onReveal: () => void
 }) {
   const isToday = round === today
+  const revealed = !!state?.solved || !!state?.revealed
   const played = !!state && state.attempts > 0
   const solved = !!state?.solved
   const b = played ? band(state!.best) : null
@@ -100,7 +114,11 @@ function RankArchiveCard({
           </span>
         </div>
         <div className="truncate text-[14px] font-bold">
-          {isToday ? '정답 · 진행 중 🤫' : `정답 · ${rankAnswerForRound(round)}`}
+          {isToday
+            ? '정답 · 진행 중 🤫'
+            : revealed
+              ? `정답 · ${rankAnswerForRound(round)}`
+              : '정답 · 아직 안 봤어요'}
         </div>
       </div>
 
@@ -133,6 +151,21 @@ function RankArchiveCard({
   }
 
   return (
-    <div className="flex items-center gap-[14px] border border-line px-4 py-[14px]">{body}</div>
+    <div className="border border-line">
+      <div className="flex items-center gap-[14px] px-4 py-[14px]">{body}</div>
+      {!revealed && (
+        <div className="flex border-t border-line px-4 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm(`#${round} 정답을 열어볼까요? 다시 숨길 수 없어요.`)) onReveal()
+            }}
+            className="ml-auto cursor-pointer text-[12px] font-bold text-muted underline-offset-2 hover:underline"
+          >
+            정답 보기
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
