@@ -291,7 +291,10 @@ export function HintList({
     <div className="mt-6 border-t border-line pt-4">
       <div className="text-[11px] font-extrabold tracking-[2px] text-muted">
         {categoryOnly
-          ? `힌트 — 카테고리 · 글자 수 ${RANK_HINT_UNLOCK}회 · AI 그림 ${RANK_SKETCH_UNLOCK}회`
+          ? // 그림이 없는 회차는 열릴 일이 없으니 "40회" 대신 없다고 밝힌다.
+            `힌트 — 카테고리 · 글자 수 ${RANK_HINT_UNLOCK}회 · ${
+              rankSketch ? `AI 그림 ${RANK_SKETCH_UNLOCK}회` : '오늘은 AI 그림 힌트가 없어요'
+            }`
           : '힌트 — 원할 때만 열어보세요'}
       </div>
       <div className="mt-2 flex flex-col gap-[6px]">
@@ -582,6 +585,8 @@ export function DrawSidePanel({
   onGuess: () => void
 }) {
   const b = band(best)
+  // 이 회차에 AI 그림 힌트가 준비돼 있는지 — 없으면 안내에서 아예 뺀다.
+  const hasRankSketch = isRank && !!rankSketchHintForRound(round)
   return (
     <div className="flex h-full flex-1 flex-col p-8">
       <SectionLabel>
@@ -596,11 +601,15 @@ export function DrawSidePanel({
       </div>
       {isRank && (
         <div className="mt-2 text-[12px] font-bold text-muted">
-          {attempts >= RANK_SKETCH_UNLOCK
-            ? '단어 맞히기에서 글자 수·AI 그림 힌트를 열 수 있어요 (성적 차감)'
+          {hasRankSketch
+            ? attempts >= RANK_SKETCH_UNLOCK
+              ? '단어 맞히기에서 글자 수·AI 그림 힌트를 열 수 있어요 (성적 차감)'
+              : attempts >= RANK_HINT_UNLOCK
+                ? `글자 수 힌트를 열 수 있어요 (-40%) · AI 그림은 ${RANK_SKETCH_UNLOCK}회부터`
+                : `힌트는 ${RANK_HINT_UNLOCK}회에 글자 수, ${RANK_SKETCH_UNLOCK}회에 AI 그림이 열려요`
             : attempts >= RANK_HINT_UNLOCK
-              ? `글자 수 힌트를 열 수 있어요 (-40%) · AI 그림은 ${RANK_SKETCH_UNLOCK}회부터`
-              : `힌트는 ${RANK_HINT_UNLOCK}회에 글자 수, ${RANK_SKETCH_UNLOCK}회에 AI 그림이 열려요`}
+              ? '단어 맞히기에서 글자 수 힌트를 열 수 있어요 (-40%) · 오늘은 AI 그림 힌트가 없어요'
+              : `힌트는 ${RANK_HINT_UNLOCK}회에 글자 수가 열려요 · 오늘은 AI 그림 힌트가 없어요`}
         </div>
       )}
 
